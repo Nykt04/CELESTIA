@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>CELESTIA // Planetary Dynamics Console</title>
+<title>CELESTIA // N-Body Gravity Sandbox</title>
 <link rel="icon" type="image/svg+xml" href="favicon.svg" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -137,18 +137,33 @@
   .ticker-item .lbl { color: var(--faint); text-transform: uppercase; font-size: 0.72rem; }
 
   /* Top Right Layer Toggles */
-  .hud-right { display: flex; align-items: center; gap: 6px; }
+  .hud-right { display: flex; align-items: center; gap: 5px; flex-wrap: nowrap; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  .hud-right::-webkit-scrollbar { display: none; }
   .tactical-btn {
     background: var(--hud-glass); border: 1px solid var(--line);
-    color: var(--muted); font-family: var(--font-mono); font-size: 0.74rem; font-weight: 600;
-    padding: 7px 12px; border-radius: 6px; cursor: pointer; display: flex; align-items: center; gap: 6px;
+    color: var(--muted); font-family: var(--font-mono); font-size: 0.70rem; font-weight: 600;
+    padding: 6px 9px; border-radius: 6px; cursor: pointer; display: flex; align-items: center; gap: 5px;
     transition: all 0.2s; -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+    white-space: nowrap;
   }
   .tactical-btn:hover { background: rgba(255, 255, 255, 0.08); color: var(--ink); border-color: var(--line-bright); }
   .tactical-btn.active {
     background: var(--cyan-dim); border-color: var(--cyan); color: var(--cyan);
   }
+  .tactical-btn.study-accent {
+    border-color: rgba(46, 230, 168, 0.45); color: var(--green);
+  }
+  .tactical-btn.study-accent:hover, .tactical-btn.study-accent.active {
+    background: rgba(46, 230, 168, 0.16); border-color: var(--green); color: var(--green);
+  }
   .tactical-btn svg { width: 13px; height: 13px; stroke-width: 2; }
+  .music-ctrl {
+    display: flex; align-items: center; gap: 5px;
+  }
+  .music-vol {
+    width: 54px; accent-color: var(--cyan); cursor: pointer; height: 4px; display: none;
+  }
+  .music-ctrl.playing .music-vol { display: block; }
 
   /* ------------------------------------------------------------------ *
    * BOTTOM MISSION COMMAND SCRUB-DECK
@@ -298,19 +313,220 @@
   /* Live Telemetry Tickers */
   .live-box {
     background: rgba(0, 0, 0, 0.4); border: 1px solid var(--line-active);
-    border-radius: 10px; padding: 14px 16px; margin-bottom: 18px;
+    border-radius: 10px; padding: 12px 14px; margin-bottom: 14px;
     position: relative; overflow: hidden;
   }
-  .live-box::before {
-    content: 'LIVE DYNAMICS'; position: absolute; top: 7px; right: 10px;
-    font-family: var(--font-mono); font-size: 0.72rem; color: var(--cyan);
+  .live-header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 8px;
+  }
+  .live-header-title {
+    font-family: var(--font-mono); font-size: 0.70rem; color: var(--cyan);
     letter-spacing: 0.1em; font-weight: 700;
   }
   .live-grid {
-    display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 4px;
+    display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 4px;
   }
-  .live-item dt { font-family: var(--font-mono); font-size: 0.74rem; color: var(--faint); text-transform: uppercase; }
-  .live-item dd { font-family: var(--font-mono); font-size: 0.98rem; font-weight: 700; color: var(--cyan); margin-top: 2px; }
+  .live-item dt { font-family: var(--font-mono); font-size: 0.70rem; color: var(--faint); text-transform: uppercase; }
+  .live-item dd { font-family: var(--font-mono); font-size: 0.88rem; font-weight: 700; color: var(--cyan); margin-top: 2px; font-variant-numeric: tabular-nums; }
+
+  /* Sandbox Spawner Panel & Physics Controls */
+  .sandbox-panel {
+    position: fixed; top: 72px; left: 16px; width: min(320px, calc(100vw - 32px));
+    max-height: calc(100vh - 180px); overflow-y: auto; border-radius: 14px; z-index: 25;
+    padding: 16px 18px; display: flex; flex-direction: column; gap: 11px;
+    transform: translateX(calc(-100% - 30px)); opacity: 0; pointer-events: none;
+    transition: transform 0.4s var(--ease-out), opacity 0.3s var(--ease-out);
+    scrollbar-width: thin; scrollbar-color: var(--line-bright) transparent;
+  }
+  .sandbox-panel.open { transform: none; opacity: 1; pointer-events: auto; }
+  .sandbox-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding-bottom: 10px; border-bottom: 1px solid var(--line);
+  }
+  .sandbox-title {
+    font-family: var(--font-mono); font-size: 0.74rem; font-weight: 700;
+    letter-spacing: 0.1em; color: var(--cyan);
+  }
+  .place-banner {
+    position: fixed; top: 72px; left: 50%; transform: translateX(-50%);
+    padding: 8px 16px; border-radius: 8px; z-index: 26;
+    font-family: var(--font-mono); font-size: 0.72rem; font-weight: 700;
+    letter-spacing: 0.08em; color: var(--cyan); border: 1px solid var(--cyan);
+    background: var(--hud-glass-solid); display: none; pointer-events: none;
+    white-space: nowrap; max-width: calc(100vw - 24px); overflow: hidden; text-overflow: ellipsis;
+  }
+  .place-banner.active { display: block; }
+  .ctrl-section {
+    background: rgba(0, 0, 0, 0.32); border: 1px solid var(--line);
+    border-radius: 10px; padding: 12px 14px; margin-bottom: 14px;
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .ctrl-heading {
+    font-family: var(--font-mono); font-size: 0.70rem; font-weight: 700;
+    letter-spacing: 0.08em; color: var(--muted); text-transform: uppercase;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .ctrl-group { display: flex; flex-direction: column; gap: 5px; }
+  .ctrl-label {
+    display: flex; align-items: center; justify-content: space-between;
+    font-family: var(--font-mono); font-size: 0.70rem; color: var(--muted);
+    text-transform: uppercase; letter-spacing: 0.04em;
+  }
+  .ctrl-label strong { color: var(--ink); font-variant-numeric: tabular-nums; }
+  .ctrl-row { display: flex; align-items: center; gap: 6px; }
+  .ctrl-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .ctrl-input {
+    width: 100%; background: rgba(255, 255, 255, 0.05); border: 1px solid var(--line);
+    border-radius: 6px; padding: 5px 7px; color: var(--ink);
+    font-family: var(--font-mono); font-size: 0.74rem; font-variant-numeric: tabular-nums;
+  }
+  .ctrl-input:focus { border-color: var(--cyan); outline: none; background: rgba(0, 240, 255, 0.06); }
+  .ctrl-input[type="color"] { padding: 2px; height: 28px; cursor: pointer; }
+  .ctrl-range { width: 100%; accent-color: var(--cyan); cursor: pointer; height: 4px; }
+  .ctrl-check {
+    display: flex; align-items: center; gap: 7px; cursor: pointer;
+    font-family: var(--font-mono); font-size: 0.72rem; color: var(--ink);
+  }
+  .ctrl-check input { accent-color: var(--cyan); cursor: pointer; }
+  .preset-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+  .mini-btn {
+    background: rgba(255, 255, 255, 0.05); border: 1px solid var(--line);
+    color: var(--muted); font-family: var(--font-mono); font-size: 0.70rem; font-weight: 600;
+    padding: 5px 7px; border-radius: 5px; cursor: pointer; transition: all 0.15s;
+    text-align: center; white-space: nowrap;
+  }
+  .mini-btn:hover { background: rgba(255, 255, 255, 0.11); color: var(--ink); border-color: var(--line-bright); }
+  .mini-btn.active, .mini-btn.primary {
+    background: var(--cyan-dim); border-color: var(--cyan); color: var(--cyan);
+  }
+  .mini-btn.danger {
+    border-color: rgba(255, 71, 87, 0.4); color: var(--red); background: rgba(255, 71, 87, 0.08);
+  }
+  .mini-btn.danger:hover { background: rgba(255, 71, 87, 0.2); border-color: var(--red); }
+  .mini-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+  .vec-chip { display: flex; flex-direction: column; gap: 2px; }
+  .vec-chip span { font-family: var(--font-mono); font-size: 0.66rem; color: var(--faint); }
+  .orbit-badge {
+    display: inline-block; padding: 2px 6px; border-radius: 4px;
+    font-family: var(--font-mono); font-size: 0.68rem; font-weight: 700; letter-spacing: 0.08em;
+  }
+  .orbit-badge.bound { background: rgba(46, 230, 168, 0.15); color: var(--green); border: 1px solid rgba(46, 230, 168, 0.4); }
+  .orbit-badge.escape { background: rgba(255, 71, 87, 0.18); color: var(--red); border: 1px solid rgba(255, 71, 87, 0.5); }
+  .orbit-badge.star { background: rgba(255, 177, 46, 0.18); color: var(--amber); border: 1px solid rgba(255, 177, 46, 0.45); }
+  .sandbox-divider { height: 1px; background: var(--line); margin: 2px 0; }
+  .drawer-tab.hidden { display: none; }
+
+  /* Live Educational Concept Callout */
+  .concept-note {
+    background: rgba(46, 230, 168, 0.07); border: 1px solid rgba(46, 230, 168, 0.28);
+    border-radius: 8px; padding: 9px 12px; margin-bottom: 14px;
+    font-size: 0.78rem; line-height: 1.45; color: var(--ink);
+  }
+  .concept-note strong { color: var(--green); font-family: var(--font-mono); font-size: 0.72rem; }
+
+  /* Student Study Guide Modal Panel */
+  .study-panel {
+    position: fixed; top: 72px; left: 50%; transform: translateX(-50%) scale(0.97);
+    width: min(760px, calc(100vw - 32px)); max-height: calc(100vh - 170px);
+    border-radius: 16px; z-index: 35; display: flex; flex-direction: column; overflow: hidden;
+    opacity: 0; pointer-events: none;
+    transition: transform 0.3s var(--ease-out), opacity 0.25s var(--ease-out);
+  }
+  .study-panel.open { transform: translateX(-50%) scale(1); opacity: 1; pointer-events: auto; }
+  .study-header {
+    padding: 16px 20px 12px; border-bottom: 1px solid var(--line);
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  }
+  .study-header h2 {
+    font-family: var(--font-display); font-size: 1.25rem; font-weight: 800;
+    letter-spacing: -0.01em; color: var(--ink);
+  }
+  .study-sub {
+    font-family: var(--font-mono); font-size: 0.70rem; color: var(--green);
+    letter-spacing: 0.08em; text-transform: uppercase; margin-top: 2px;
+  }
+  .study-tabs {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+    padding: 8px 16px; border-bottom: 1px solid var(--line); background: rgba(0, 0, 0, 0.32);
+  }
+  .study-tab {
+    padding: 8px 10px; font-family: var(--font-mono); font-size: 0.72rem; font-weight: 700;
+    color: var(--muted); background: transparent; border: 0; border-bottom: 2px solid transparent;
+    border-radius: 5px; cursor: pointer; text-transform: uppercase; transition: all 0.15s;
+  }
+  .study-tab:hover { color: var(--ink); background: rgba(255, 255, 255, 0.04); }
+  .study-tab.active { color: var(--green); border-bottom-color: var(--green); background: rgba(46, 230, 168, 0.08); }
+  .study-body {
+    flex: 1; overflow-y: auto; padding: 18px 20px 20px;
+    scrollbar-width: thin; scrollbar-color: var(--line-bright) transparent;
+  }
+  .study-pane { display: none; }
+  .study-pane.active { display: block; animation: paneIn 0.2s var(--ease-out); }
+  .formula-card {
+    background: rgba(255, 255, 255, 0.025); border: 1px solid var(--line);
+    border-radius: 10px; padding: 13px 15px; margin-bottom: 11px;
+  }
+  .formula-card h3 {
+    font-family: var(--font-mono); font-size: 0.74rem; color: var(--cyan);
+    text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 6px;
+  }
+  .formula-eq {
+    font-family: var(--font-mono); font-size: 0.90rem; font-weight: 700; color: var(--amber);
+    background: rgba(0, 0, 0, 0.42); border: 1px solid rgba(255, 177, 46, 0.25);
+    padding: 7px 11px; border-radius: 6px; margin: 6px 0 8px; display: inline-block;
+  }
+  .formula-card p, .formula-card li {
+    font-size: 0.83rem; line-height: 1.55; color: var(--muted);
+  }
+  .formula-card ul { padding-left: 18px; margin-top: 4px; display: flex; flex-direction: column; gap: 4px; }
+  .formula-card strong { color: var(--ink); }
+  .lab-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
+  .lab-btn {
+    background: rgba(46, 230, 168, 0.08); border: 1px solid rgba(46, 230, 168, 0.35);
+    color: var(--ink); border-radius: 8px; padding: 9px 10px; cursor: pointer;
+    text-align: left; transition: all 0.15s; display: flex; flex-direction: column; gap: 3px;
+  }
+  .lab-btn:hover { background: rgba(46, 230, 168, 0.18); border-color: var(--green); }
+  .lab-btn strong { font-family: var(--font-mono); font-size: 0.72rem; color: var(--green); }
+  .lab-btn span { font-size: 0.75rem; color: var(--muted); line-height: 1.35; }
+  .atlas-table {
+    width: 100%; border-collapse: collapse; font-size: 0.78rem;
+  }
+  .atlas-table th {
+    text-align: left; font-family: var(--font-mono); font-size: 0.68rem; color: var(--faint);
+    text-transform: uppercase; padding: 7px 8px; border-bottom: 1px solid var(--line-bright);
+  }
+  .atlas-table td {
+    padding: 8px; border-bottom: 1px solid rgba(255, 255, 255, 0.05); color: var(--muted);
+    vertical-align: top;
+  }
+  .atlas-table tr.atlas-row { cursor: pointer; transition: background 0.15s; }
+  .atlas-table tr.atlas-row:hover { background: rgba(0, 240, 255, 0.08); }
+  .atlas-table td strong { color: var(--ink); font-family: var(--font-mono); }
+  .quiz-top {
+    display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;
+    font-family: var(--font-mono); font-size: 0.76rem; color: var(--cyan);
+  }
+  .quiz-card {
+    background: rgba(255, 255, 255, 0.025); border: 1px solid var(--line);
+    border-radius: 10px; padding: 12px 14px; margin-bottom: 10px;
+  }
+  .quiz-q { font-size: 0.85rem; font-weight: 600; color: var(--ink); margin-bottom: 9px; line-height: 1.45; }
+  .quiz-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .quiz-opt {
+    background: rgba(255, 255, 255, 0.04); border: 1px solid var(--line);
+    color: var(--ink); font-size: 0.78rem; padding: 7px 10px; border-radius: 6px;
+    cursor: pointer; text-align: left; transition: all 0.15s;
+  }
+  .quiz-opt:hover:not(:disabled) { border-color: var(--cyan); background: var(--cyan-dim); }
+  .quiz-opt.correct { background: rgba(46, 230, 168, 0.18); border-color: var(--green); color: var(--green); }
+  .quiz-opt.wrong { background: rgba(255, 71, 87, 0.16); border-color: var(--red); color: var(--red); }
+  .quiz-explain {
+    margin-top: 8px; font-size: 0.78rem; line-height: 1.45; color: var(--muted);
+    padding: 7px 10px; border-radius: 6px; background: rgba(0, 0, 0, 0.35); display: none;
+  }
+  .quiz-explain.show { display: block; }
 
   .summary-text {
     font-size: 0.88rem; line-height: 1.6; color: var(--ink); margin-bottom: 18px;
@@ -650,6 +866,14 @@
     .live-grid {
       grid-template-columns: 1fr 1fr;
     }
+    .sandbox-panel {
+      top: 112px; left: 10px; right: 10px; width: auto; max-height: 55vh;
+    }
+    .study-panel {
+      top: 112px; width: calc(100vw - 20px); max-height: 68vh;
+    }
+    .lab-row, .quiz-opts { grid-template-columns: 1fr; }
+    .place-banner { top: 112px; font-size: 0.66rem; padding: 6px 10px; }
   }
 
   /* Mobile Landscape Orientation Optimization */
@@ -705,7 +929,7 @@
 
       <!-- Tactical Title & Telemetry Progress -->
       <div class="loader-telemetry">
-        <div class="loader-title">CELESTIA // ORBITAL DYNAMICS</div>
+        <div class="loader-title">CELESTIA // N-BODY GRAVITY SANDBOX</div>
         <div class="loader-status" id="loader-status">INITIALIZING CELESTIA CORE ENGINE...</div>
 
         <!-- Segmented Progress Track -->
@@ -719,7 +943,7 @@
           </div>
         </div>
 
-        <div class="loader-meta">NASA TELEMETRY ATLAS // 60 FPS EPHEMERIS</div>
+        <div class="loader-meta">VELOCITY VERLET N-BODY ENGINE // 3D VECTOR SANDBOX</div>
       </div>
     </div>
   </div>
@@ -744,41 +968,48 @@
 
     <div class="hud-center cyber-panel">
       <div class="ticker-item">
-        <span class="lbl">CAM DIST</span>
-        <span class="val" id="telemetry-dist">140 AU</span>
+        <span class="lbl">BODIES</span>
+        <span class="val" id="telemetry-bodies">9</span>
       </div>
       <div class="brand-sep"></div>
       <div class="ticker-item">
-        <span class="lbl">COORDS</span>
-        <span class="val" id="telemetry-coords">00, 75, 145</span>
+        <span class="lbl">GRAVITY</span>
+        <span class="val" id="telemetry-g">1.00×</span>
       </div>
       <div class="brand-sep"></div>
       <div class="ticker-item">
-        <span class="lbl">SYSTEM</span>
-        <span class="val" style="color:var(--green)">NOMINAL</span>
+        <span class="lbl">MODE</span>
+        <span class="val" id="telemetry-mode" style="color:var(--green)">N-BODY</span>
       </div>
     </div>
 
     <div class="hud-right">
-      <button class="tactical-btn" id="btn-audio" aria-label="Toggle Synthesizer Audio">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path id="audio-wave" d="M15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
-        <span id="audio-lbl">AUDIO OFF</span>
+      <button class="tactical-btn study-accent" id="btn-study" aria-label="Open Student Study Guide">
+        <span>STUDY GUIDE</span>
+      </button>
+
+      <button class="tactical-btn" id="btn-sandbox" aria-label="Open Add Body & Sandbox Controls">
+        <span>+ ADD</span>
+      </button>
+
+      <button class="tactical-btn active" id="btn-toggle-vectors" aria-label="Toggle 3D Velocity & Gravity Vectors">
+        <span>VECTORS</span>
       </button>
 
       <button class="tactical-btn active" id="btn-toggle-markers" aria-label="Toggle 3D Planet Markers">
         <span>TAGS</span>
       </button>
 
-      <button class="tactical-btn active" id="btn-toggle-orbits" aria-label="Toggle Orbit Trajectories">
-        <span>ORBITS</span>
+      <button class="tactical-btn active" id="btn-toggle-orbits" aria-label="Toggle Orbit Trails">
+        <span>TRAILS</span>
       </button>
 
       <button class="tactical-btn active" id="btn-toggle-belt" aria-label="Toggle Asteroid Belt">
-        <span>ASTEROIDS</span>
+        <span>BELT</span>
       </button>
 
       <button class="tactical-btn" id="btn-light-mode" aria-label="Toggle Observatory Fill Lighting">
-        <span>FILL LIGHT</span>
+        <span>LIGHT</span>
       </button>
 
       <button class="tactical-btn" id="btn-tour" aria-label="Start Cinematic Tour">
@@ -786,12 +1017,209 @@
         <span>TOUR</span>
       </button>
 
+      <button class="tactical-btn" id="btn-reset-sim" aria-label="Reset Gravity Simulation">
+        <span>RESET SIM</span>
+      </button>
+
       <button class="tactical-btn" id="btn-reset" aria-label="Reset Camera Overview">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/></svg>
-        <span>RESET</span>
+        <span>CAM</span>
       </button>
+
+      <div class="music-ctrl" id="music-ctrl">
+        <button class="tactical-btn" id="btn-audio" aria-label="Toggle Scientific Background Music">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+          <span id="audio-lbl">MUSIC OFF</span>
+        </button>
+        <input class="music-vol" id="music-vol" type="range" min="0" max="1" step="0.05" value="0.35" aria-label="Background music volume" />
+      </div>
     </div>
   </header>
+
+  <!-- PLACE MODE BANNER -->
+  <div class="place-banner" id="place-banner">CLICK PLANE TO SPAWN · DRAG TO AIM VELOCITY · ESC TO EXIT</div>
+
+  <!-- LEFT SANDBOX SPAWNER & GLOBAL PHYSICS PANEL -->
+  <aside class="sandbox-panel cyber-panel" id="sandbox-panel" aria-label="Gravity Sandbox Spawner">
+    <div class="sandbox-header">
+      <span class="sandbox-title">SANDBOX // SPAWN BODY</span>
+      <button class="close-drawer" id="btn-close-sandbox" aria-label="Close Sandbox Panel" style="width:26px;height:26px">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+
+    <div class="preset-row" id="spawn-presets">
+      <button class="mini-btn active" data-preset="rocky">Rocky</button>
+      <button class="mini-btn" data-preset="gas">Gas Giant</button>
+      <button class="mini-btn" data-preset="comet">Comet</button>
+      <button class="mini-btn" data-preset="star">Star</button>
+    </div>
+
+    <div class="ctrl-group">
+      <label class="ctrl-label" for="spawn-name"><span>Name</span></label>
+      <input class="ctrl-input" id="spawn-name" type="text" value="Exoplanet-1" maxlength="20" />
+    </div>
+
+    <div class="ctrl-group">
+      <div class="ctrl-label">
+        <span>Mass (Sim Units)</span>
+        <strong id="spawn-mass-readout">0.50</strong>
+      </div>
+      <div class="ctrl-row">
+        <input class="ctrl-range" id="spawn-mass-slider" type="range" min="-3" max="3.5" step="0.01" value="-0.30" />
+        <input class="ctrl-input" id="spawn-mass" type="number" step="any" min="0.0001" value="0.5" style="width:82px" />
+      </div>
+    </div>
+
+    <div class="ctrl-row">
+      <div class="ctrl-group" style="flex:1">
+        <div class="ctrl-label"><span>Radius</span><strong id="spawn-radius-val">1.1</strong></div>
+        <input class="ctrl-range" id="spawn-radius" type="range" min="0.25" max="6" step="0.05" value="1.1" />
+      </div>
+      <div class="ctrl-group" style="width:52px">
+        <label class="ctrl-label" for="spawn-color"><span>Color</span></label>
+        <input class="ctrl-input" id="spawn-color" type="color" value="#38ef7d" />
+      </div>
+    </div>
+
+    <div class="ctrl-group">
+      <div class="ctrl-label"><span>Position (X, Y, Z)</span></div>
+      <div class="ctrl-grid-3">
+        <label class="vec-chip"><span>X</span><input class="ctrl-input" id="spawn-x" type="number" step="1" value="36" /></label>
+        <label class="vec-chip"><span>Y</span><input class="ctrl-input" id="spawn-y" type="number" step="1" value="0" /></label>
+        <label class="vec-chip"><span>Z</span><input class="ctrl-input" id="spawn-z" type="number" step="1" value="0" /></label>
+      </div>
+    </div>
+
+    <label class="ctrl-check">
+      <input type="checkbox" id="spawn-auto-orbit" checked />
+      <span>Auto Circular Orbit Velocity</span>
+    </label>
+
+    <div class="ctrl-group">
+      <div class="ctrl-label"><span>Initial Velocity (Vx, Vy, Vz)</span></div>
+      <div class="ctrl-grid-3">
+        <label class="vec-chip"><span>Vx</span><input class="ctrl-input" id="spawn-vx" type="number" step="0.2" value="0" /></label>
+        <label class="vec-chip"><span>Vy</span><input class="ctrl-input" id="spawn-vy" type="number" step="0.2" value="0" /></label>
+        <label class="vec-chip"><span>Vz</span><input class="ctrl-input" id="spawn-vz" type="number" step="0.2" value="-6.9" /></label>
+      </div>
+    </div>
+
+    <div class="ctrl-row">
+      <button class="mini-btn primary" id="btn-spawn-now" style="flex:1">SPAWN BODY</button>
+      <button class="mini-btn" id="btn-place-mode" style="flex:1">CLICK TO PLACE</button>
+    </div>
+
+    <div class="sandbox-divider"></div>
+
+    <div class="ctrl-group">
+      <div class="ctrl-label"><span>Gravity Constant (G)</span><strong id="global-g-val">1.00×</strong></div>
+      <input class="ctrl-range" id="global-g-slider" type="range" min="0" max="3" step="0.05" value="1" />
+    </div>
+
+    <div class="ctrl-row">
+      <button class="mini-btn active" id="btn-collisions" style="flex:1">COLLISIONS: MERGE</button>
+    </div>
+
+    <div class="ctrl-row">
+      <button class="mini-btn" id="btn-clear-trails" style="flex:1">CLEAR TRAILS</button>
+      <button class="mini-btn danger" id="btn-panel-reset" style="flex:1">RESET SYSTEM</button>
+    </div>
+  </aside>
+
+  <!-- STUDENT STUDY GUIDE & ASTROPHYSICS REFERENCE PANEL -->
+  <section class="study-panel cyber-panel" id="study-panel" aria-label="Astrophysics Study Guide">
+    <div class="study-header">
+      <div>
+        <h2>ASTROPHYSICS &amp; ORBITAL MECHANICS STUDY GUIDE</h2>
+        <div class="study-sub">INTERACTIVE SCIENCE REFERENCE · LIVE LABS · SELF-CHECK QUIZ</div>
+      </div>
+      <button class="close-drawer" id="btn-close-study" aria-label="Close Study Guide">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+
+    <div class="study-tabs">
+      <button class="study-tab active" data-study-tab="laws">Laws &amp; Equations</button>
+      <button class="study-tab" data-study-tab="atlas">Solar Atlas</button>
+      <button class="study-tab" data-study-tab="quiz">Quick Quiz</button>
+    </div>
+
+    <div class="study-body">
+      <!-- STUDY TAB 1: LAWS & INTERACTIVE LABS -->
+      <div class="study-pane active" id="study-pane-laws">
+        <div class="formula-card">
+          <h3>1. Newton's Law of Universal Gravitation</h3>
+          <div class="formula-eq">F = G · (m₁ · m₂) / r² &nbsp; | &nbsp; a₁ = G · m₂ / r²</div>
+          <p>Every pair of masses attracts with a force proportional to their masses and inversely proportional to the <strong>square of distance (r²)</strong>. Doubling distance cuts gravitational pull to <strong>1/4</strong>. In this sandbox, every body pulls on every other body simultaneously (N-body gravity).</p>
+        </div>
+
+        <div class="formula-card">
+          <h3>2. Kepler's Three Laws of Planetary Motion</h3>
+          <ul>
+            <li><strong>Law of Ellipses:</strong> Bound planets move in elliptical orbits with the Sun at one focus (eccentricity <strong>e = 0</strong> is a circle; <strong>0 &lt; e &lt; 1</strong> is an ellipse).</li>
+            <li><strong>Law of Equal Areas:</strong> A line from Sun to planet sweeps equal areas in equal times — planets accelerate near <strong>perihelion</strong> (closest approach) and slow near <strong>aphelion</strong> due to conservation of angular momentum.</li>
+            <li><strong>Harmonic Law (T² ∝ a³):</strong> Outer planets have both longer paths and weaker gravity, so orbital period <strong>T</strong> grows rapidly with semi-major axis <strong>a</strong> (Mercury: 88 days vs Neptune: 165 years).</li>
+          </ul>
+        </div>
+
+        <div class="formula-card">
+          <h3>3. Orbital Velocity, Escape Energy &amp; 3D Vector Math</h3>
+          <div class="formula-eq">v_circ = √(GM / r) &nbsp; | &nbsp; v_esc = √(2GM / r) &nbsp; | &nbsp; ε = ½v² − GM / r</div>
+          <ul>
+            <li><strong>Bound vs Escape:</strong> Specific orbital energy <strong>ε &lt; 0</strong> keeps a body in a closed orbit; boosting speed past <strong>√2 ≈ 1.414×</strong> circular speed makes <strong>ε ≥ 0</strong>, launching an unbound escape hyperbola.</li>
+            <li><strong>3D Vector Key:</strong> <strong style="color:var(--cyan)">Cyan arrows</strong> show instantaneous velocity vector <strong>v</strong> (tangent to motion); <strong style="color:var(--amber)">Amber arrows</strong> show net gravitational acceleration vector <strong>a</strong> (pointing toward the gravity well).</li>
+            <li><strong>Velocity Verlet Integrator:</strong> Advances positions and velocities symmetrically each substep so orbital energy and angular momentum stay conserved over many revolutions.</li>
+          </ul>
+        </div>
+
+        <div class="formula-card">
+          <h3>4. Interactive Live Experiments (Click to Run in 3D)</h3>
+          <div class="lab-row">
+            <button class="lab-btn" id="lab-zero-g">
+              <strong>LAB 1 · ZERO GRAVITY (G = 0)</strong>
+              <span>Demonstrates Newton's 1st Law: planets fly off tangentially in straight lines.</span>
+            </button>
+            <button class="lab-btn" id="lab-double-sun">
+              <strong>LAB 2 · 1.4× SOLAR MASS</strong>
+              <span>Boosts M☉ by 40% so circular orbits pull into Keplerian ellipses (e ≈ 0.29).</span>
+            </button>
+            <button class="lab-btn" id="lab-earth-escape">
+              <strong>LAB 3 · ESCAPE VELOCITY</strong>
+              <span>Boosts Earth past √2·v_c so ε ≥ 0 and it breaks free of solar gravity.</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- STUDY TAB 2: CLICKABLE SOLAR SYSTEM REFERENCE ATLAS -->
+      <div class="study-pane" id="study-pane-atlas">
+        <p style="font-size:0.80rem;color:var(--muted);margin-bottom:10px">Click any body below to fly the camera directly to it and inspect its full 5-tab scientific dossier.</p>
+        <table class="atlas-table">
+          <thead>
+            <tr>
+              <th>Body</th>
+              <th>Class</th>
+              <th>Dist</th>
+              <th>Period</th>
+              <th>Gravity</th>
+              <th>Key Scientific Fact</th>
+            </tr>
+          </thead>
+          <tbody id="study-atlas-body"></tbody>
+        </table>
+      </div>
+
+      <!-- STUDY TAB 3: INTERACTIVE SELF-CHECK QUIZ -->
+      <div class="study-pane" id="study-pane-quiz">
+        <div class="quiz-top">
+          <span id="quiz-score">SCORE: 0 / 5 ANSWERED</span>
+          <button class="mini-btn" id="btn-reset-quiz">Reset Quiz</button>
+        </div>
+        <div id="quiz-container"></div>
+      </div>
+    </div>
+  </section>
 
   <!-- BOTTOM MISSION COMMAND SCRUB-DECK -->
   <footer class="bottom-dock">
@@ -817,8 +1245,8 @@
 
     <!-- Hotkey Legend -->
     <div class="dock-footer">
-      <span>HOTKEYS: <kbd>1-8</kbd> TARGET PLANET · <kbd>SPACE</kbd> PLAY/PAUSE · <kbd>C</kbd> TOUR · <kbd>L</kbd> LIGHTING · <kbd>O</kbd> RESET · <kbd>ESC</kbd> DESELECT</span>
-      <span>CELESTIA DYNAMICS ENGINE // 60 FPS</span>
+      <span>HOTKEYS: <kbd>0-8</kbd> TARGET · <kbd>G</kbd> STUDY GUIDE · <kbd>M</kbd> MUSIC · <kbd>SPACE</kbd> PAUSE · <kbd>A</kbd> ADD · <kbd>V</kbd> VECTORS · <kbd>R</kbd> RESET · <kbd>ESC</kbd> EXIT</span>
+      <span>VELOCITY VERLET N-BODY // 60 FPS</span>
     </div>
   </footer>
 
@@ -865,7 +1293,7 @@
     </div>
 
     <div class="drawer-tabs">
-      <button class="drawer-tab active" data-tab="telemetry">Dynamics</button>
+      <button class="drawer-tab active" data-tab="telemetry">Physics</button>
       <button class="drawer-tab" data-tab="geology">Geology</button>
       <button class="drawer-tab" data-tab="specs">Specs</button>
       <button class="drawer-tab" data-tab="atmosphere">Atmosphere</button>
@@ -873,32 +1301,100 @@
     </div>
 
     <div class="drawer-body">
-      <!-- TAB 1: DYNAMICS & TELEMETRY -->
+      <!-- TAB 1: LIVE PHYSICS & VECTOR CONTROLS -->
       <div class="tab-pane active" id="pane-telemetry">
         <div class="live-box">
+          <div class="live-header">
+            <span class="live-header-title">LIVE VECTORS</span>
+            <span class="orbit-badge bound" id="orbit-state-badge">BOUND</span>
+          </div>
           <div class="live-grid">
             <div class="live-item">
-              <dt>Orbital Velocity</dt>
-              <dd id="live-speed">47.4 km/s</dd>
+              <dt>Speed |v|</dt>
+              <dd id="live-speed">29.8 km/s</dd>
+            </div>
+            <div class="live-item">
+              <dt>Solar Dist</dt>
+              <dd id="live-dist">1.00 AU</dd>
+            </div>
+            <div class="live-item">
+              <dt>Gravity |a|</dt>
+              <dd id="live-accel">2.95 u/s²</dd>
+            </div>
+            <div class="live-item">
+              <dt>Eccentricity</dt>
+              <dd id="live-ecc">0.002</dd>
             </div>
             <div class="live-item">
               <dt>Light Transit</dt>
-              <dd id="live-light">03m 12s</dd>
+              <dd id="live-light">08m 19s</dd>
             </div>
             <div class="live-item">
               <dt>Solar Flux</dt>
-              <dd id="live-flux">9,126 W/m²</dd>
+              <dd id="live-flux">1,361 W/m²</dd>
             </div>
-            <div class="live-item">
-              <dt>True Anomaly</dt>
-              <dd id="live-angle">142.6°</dd>
+          </div>
+        </div>
+
+        <div class="concept-note" id="live-concept-note">
+          <strong>PHYSICS NOTE:</strong> Near-circular orbit balancing velocity and gravity.
+        </div>
+
+        <!-- LIVE MASS & VELOCITY TWEAKER -->
+        <div class="ctrl-section">
+          <div class="ctrl-heading">
+            <span>MASS &amp; VELOCITY TWEAKER</span>
+            <span id="edit-mass-rel" style="color:var(--cyan)">1.00×</span>
+          </div>
+
+          <div class="ctrl-group">
+            <div class="ctrl-label">
+              <span>Mass (Sim Units)</span>
+              <div class="ctrl-row">
+                <button class="mini-btn" id="btn-mass-half">÷2</button>
+                <button class="mini-btn" id="btn-mass-double">×2</button>
+                <button class="mini-btn" id="btn-mass-reset">Reset</button>
+              </div>
             </div>
+            <div class="ctrl-row">
+              <input class="ctrl-range" id="edit-mass-slider" type="range" min="-4" max="3.7" step="0.01" value="0" />
+              <input class="ctrl-input" id="edit-mass" type="number" step="any" min="0.0001" style="width:90px" />
+            </div>
+          </div>
+
+          <div class="ctrl-group">
+            <div class="ctrl-label"><span>Velocity Impulse</span></div>
+            <div class="ctrl-row" style="flex-wrap:wrap">
+              <button class="mini-btn" data-vscale="0.5">0.5×</button>
+              <button class="mini-btn" data-vscale="0.85">0.85×</button>
+              <button class="mini-btn" data-vscale="1.15">1.15×</button>
+              <button class="mini-btn" id="btn-vel-escape">Escape</button>
+              <button class="mini-btn primary" id="btn-vel-circ">Circularize</button>
+              <button class="mini-btn danger" id="btn-vel-halt">Halt</button>
+            </div>
+          </div>
+
+          <div class="ctrl-group">
+            <div class="ctrl-label"><span>Velocity Vector (u/s)</span></div>
+            <div class="ctrl-grid-3">
+              <label class="vec-chip"><span>Vx</span><input class="ctrl-input" id="edit-vx" type="number" step="0.2" /></label>
+              <label class="vec-chip"><span>Vy</span><input class="ctrl-input" id="edit-vy" type="number" step="0.2" /></label>
+              <label class="vec-chip"><span>Vz</span><input class="ctrl-input" id="edit-vz" type="number" step="0.2" /></label>
+            </div>
+          </div>
+
+          <div class="ctrl-row" style="justify-content:space-between;padding-top:2px">
+            <label class="ctrl-check">
+              <input type="checkbox" id="edit-pin" />
+              <span>Pin Position</span>
+            </label>
+            <button class="mini-btn danger" id="btn-delete-body">Delete Body</button>
           </div>
         </div>
 
         <p class="summary-text" id="dossier-summary"></p>
 
-        <dl class="spec-grid">
+        <dl class="spec-grid" id="dossier-spec-grid">
           <div class="spec-cell"><dt>Semi-Major Axis</dt><dd id="dossier-distance"></dd></div>
           <div class="spec-cell"><dt>Orbital Period</dt><dd id="dossier-period"></dd></div>
           <div class="spec-cell"><dt>Perihelion</dt><dd id="dossier-perihelion"></dd></div>
@@ -976,82 +1472,102 @@
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import {
+  DEFAULT_G,
+  DEFAULT_SOFTENING,
+  EARTH_ORBIT_RADIUS,
+  SUN_DEFAULT_MASS,
+  vec3,
+  subVec,
+  scaleVec,
+  lenVec,
+  normVec,
+  computeAccelerations,
+  stepVerlet,
+  computeCircularVelocity,
+  balanceBarycenterMomentum,
+  computeOrbitalMetrics
+} from './physics.js';
+import { createAudioEngine } from './audio.js';
 
 /* ------------------------------------------------------------------ *
- * 1. WEB AUDIO API SYNTHESIZER
+ * 1. SCIENTIFIC AMBIENT BACKGROUND MUSIC (WEB AUDIO API)
  * ------------------------------------------------------------------ */
-let audioCtx = null;
-let droneGain = null;
-let audioEnabled = false;
-
-function initAudio() {
-  if (audioCtx) return;
-  const AudioContext = window.AudioContext || window.webkitAudioContext;
-  audioCtx = new AudioContext();
-
-  const osc1 = audioCtx.createOscillator();
-  const osc2 = audioCtx.createOscillator();
-  const filter = audioCtx.createBiquadFilter();
-  droneGain = audioCtx.createGain();
-
-  osc1.type = 'sawtooth';
-  osc1.frequency.setValueAtTime(55, audioCtx.currentTime);
-  osc2.type = 'sine';
-  osc2.frequency.setValueAtTime(55.4, audioCtx.currentTime);
-
-  filter.type = 'lowpass';
-  filter.frequency.setValueAtTime(140, audioCtx.currentTime);
-
-  droneGain.gain.setValueAtTime(0.0001, audioCtx.currentTime);
-
-  osc1.connect(filter);
-  osc2.connect(filter);
-  filter.connect(droneGain);
-  droneGain.connect(audioCtx.destination);
-
-  osc1.start();
-  osc2.start();
-}
-
-function playUiClick(freq = 1200, duration = 0.04) {
-  if (!audioEnabled || !audioCtx) return;
-  try {
-    const osc = audioCtx.createOscillator();
-    const gain = audioCtx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
-    osc.frequency.exponentialRampToValueAtTime(freq * 0.4, audioCtx.currentTime + duration);
-    gain.gain.setValueAtTime(0.12, audioCtx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
-    osc.connect(gain);
-    gain.connect(audioCtx.destination);
-    osc.start();
-    osc.stop(audioCtx.currentTime + duration);
-  } catch (e) {}
-}
-
+const audio = createAudioEngine();
 const btnAudio = document.getElementById('btn-audio');
 const audioLbl = document.getElementById('audio-lbl');
+const musicCtrl = document.getElementById('music-ctrl');
+const musicVol = document.getElementById('music-vol');
 
+function playUiClick(freq = 1200, duration = 0.04) {
+  audio.playUiClick(freq, duration);
+}
+
+function syncAudioUI() {
+  const on = audio.isEnabled();
+  btnAudio.classList.toggle('active', on);
+  musicCtrl.classList.toggle('playing', on);
+  audioLbl.textContent = on ? 'MUSIC ON' : 'MUSIC OFF';
+}
+
+let userToggledMusic = false;
 btnAudio.addEventListener('click', () => {
-  if (!audioCtx) initAudio();
-  if (audioCtx.state === 'suspended') audioCtx.resume();
-
-  audioEnabled = !audioEnabled;
-  btnAudio.classList.toggle('active', audioEnabled);
-  audioLbl.textContent = audioEnabled ? 'AUDIO ON' : 'AUDIO OFF';
-  
-  if (droneGain) {
-    droneGain.gain.setTargetAtTime(audioEnabled ? 0.06 : 0.0001, audioCtx.currentTime, 0.2);
-  }
-  if (audioEnabled) playUiClick(1400);
+  userToggledMusic = true;
+  audio.toggle();
+  syncAudioUI();
+  if (audio.isEnabled()) playUiClick(1400);
 });
+
+musicVol.addEventListener('input', () => {
+  audio.setVolume(Number(musicVol.value));
+});
+
+// Start gentle cosmic study music on first user gesture (respects browser autoplay policy)
+function autoStartMusic(e) {
+  if (userToggledMusic || audio.isEnabled()) return;
+  if (e.target && e.target.closest && e.target.closest('#music-ctrl')) return;
+  if (audio.start()) syncAudioUI();
+}
+window.addEventListener('pointerdown', autoStartMusic, { once: true });
+window.addEventListener('keydown', autoStartMusic, { once: true });
 
 /* ------------------------------------------------------------------ *
  * 2. COMPREHENSIVE PLANETARY & GEOLOGICAL SCIENCE DATA
  * ------------------------------------------------------------------ */
+const SUN_SPEC = {
+  id: 'sun', name: 'Sun', code: 'SOL', designation: 'G2V // MAIN SEQUENCE STAR',
+  type: 'Yellow Dwarf Star (Primary Gravity Well)',
+  radius: 6.8, simMass: SUN_DEFAULT_MASS, isStar: true, color: '#ffb12e',
+  texName: 'sunmap.jpg', spin: 0.04, tilt: 7.25, hasDossier: true,
+  distanceText: '26,670 ly (Galactic Core)', periodText: '230M years (Galactic)',
+  perihelion: 'Surface: 5,778 K', aphelion: 'Core: 15,000,000 K',
+  inclination: '7.25° (to Ecliptic)', eccentricity: 'Spectral Class G2V',
+  diameter: '1,392,700 km (109× Earth)', massText: '1.99 × 10³⁰ kg (333,000 M⊕)',
+  gravity: '274.0 m/s² (27.9 g)', escape: '617.7 km/s',
+  day: '25d (eq) – 35d (poles)', temp: '5,505 °C (Photosphere)',
+  moonsText: '8 Planets · 5+ Dwarf Planets', scaleRatio: '109× Earth', scalePct: 100,
+  coreGeo: 'Dense plasma core (~150 g/cm³) at 15 million K fusing 600 million tons of hydrogen into helium every second via the proton-proton chain.',
+  mantleGeo: 'Radiative zone (0.25–0.70 R☉) where photons take ~100,000+ years to random-walk outward, surrounded by the turbulent convective zone.',
+  crustGeo: 'No solid surface; visible photosphere (~5,505 °C) mottled with boiling convection granules, dark magnetic sunspots, and arching prominences.',
+  featuresGeo: 'Million-kelvin Corona, Coronal Mass Ejections (CMEs), 11-year magnetic sunspot cycle, and supersonic solar wind shaping the heliosphere.',
+  atmoBreakdown: [
+    { gas: 'Hydrogen (H)', pct: 73.46, color: '#00f0ff' },
+    { gas: 'Helium (He)', pct: 24.85, color: '#ffb12e' },
+    { gas: 'Oxygen (O)', pct: 0.77, color: '#38ef7d' },
+    { gas: 'Carbon (C)', pct: 0.29, color: '#ff7849' },
+    { gas: 'Iron & Heavier', pct: 0.63, color: '#a0aab8' }
+  ],
+  missions: [
+    { name: 'Parker Solar Probe', agency: 'NASA', year: '2018–Active', desc: 'First spacecraft to fly directly through the solar corona, sampling plasma and magnetic switchbacks.' },
+    { name: 'Solar Orbiter', agency: 'ESA / NASA', year: '2020–Active', desc: 'Capturing closest-ever high-latitude images of the Sun\'s magnetic poles and solar wind origins.' },
+    { name: 'SOHO Observatory', agency: 'ESA / NASA', year: '1995–Active', desc: 'Monitors space weather, coronal mass ejections, and has discovered over 5,000 sungrazing comets.' }
+  ],
+  summary: 'Contains 99.86% of the Solar System\'s mass, anchoring all planetary orbits via F = GMm/r². Tweak its mass or spawn a second star to watch orbital dynamics reshape live.'
+};
+
 const PLANETS = [
   {
+    id: 'mercury', hasDossier: true, simMass: 0.00017, inclinationDeg: 7.0,
     name: 'Mercury', code: 'MER', designation: 'SOL-I // TERRESTRIAL', type: 'Terrestrial / Cratered World',
     radius: 0.6, distance: 13, realAU: 0.387, period: 0.241, spin: 0.15, tilt: 0.034,
     perihelion: '46.0M km · 0.307 AU', aphelion: '69.8M km · 0.467 AU', inclination: '7.00°', eccentricity: '0.2056',
@@ -1078,6 +1594,7 @@ const PLANETS = [
     summary: 'The smallest and innermost planet. Mercury experiences extreme thermal swings due to virtually no atmosphere, and its orbital precession was foundational proof for Einstein\'s General Relativity.'
   },
   {
+    id: 'venus', hasDossier: true, simMass: 0.00245, inclinationDeg: 3.39,
     name: 'Venus', code: 'VEN', designation: 'SOL-II // TERRESTRIAL', type: 'Terrestrial / Super-Critical Greenhouse',
     radius: 0.95, distance: 18, realAU: 0.723, period: 0.615, spin: -0.1, tilt: 177.3,
     perihelion: '107.5M km · 0.718 AU', aphelion: '108.9M km · 0.728 AU', inclination: '3.39°', eccentricity: '0.0067',
@@ -1102,6 +1619,7 @@ const PLANETS = [
     summary: 'A runaway greenhouse world enveloped in sulfuric clouds with surface pressures equivalent to 900 meters ocean depth. Rotates opposite to most planets, with a solar day shorter than its sidereal day.'
   },
   {
+    id: 'earth', hasDossier: true, simMass: 0.003, inclinationDeg: 0.0,
     name: 'Earth', code: 'EAR', designation: 'SOL-III // HABITABLE', type: 'Terrestrial / Ocean-Atmosphere Biome',
     radius: 1.05, distance: 24, realAU: 1.000, period: 1.0, spin: 1.0, tilt: 23.44,
     perihelion: '147.1M km · 0.983 AU', aphelion: '152.1M km · 1.017 AU', inclination: '0.00°', eccentricity: '0.0167',
@@ -1129,6 +1647,7 @@ const PLANETS = [
     moons: [{ name: 'Moon', radius: 0.28, distance: 2.3, period: 0.12, texName: 'moonmap1k.jpg', bumpName: 'moonbump1k.jpg' }]
   },
   {
+    id: 'mars', hasDossier: true, simMass: 0.00032, inclinationDeg: 1.85,
     name: 'Mars', code: 'MAR', designation: 'SOL-IV // TERRESTRIAL', type: 'Terrestrial / Desert Lithosphere',
     radius: 0.72, distance: 30, realAU: 1.524, period: 1.881, spin: 0.97, tilt: 25.19,
     perihelion: '206.7M km · 1.381 AU', aphelion: '249.2M km · 1.666 AU', inclination: '1.85°', eccentricity: '0.0934',
@@ -1158,6 +1677,7 @@ const PLANETS = [
     ]
   },
   {
+    id: 'jupiter', hasDossier: true, simMass: 0.954, inclinationDeg: 1.3,
     name: 'Jupiter', code: 'JUP', designation: 'SOL-V // GAS GIANT', type: 'Gas Giant / Jovian Magnetosphere',
     radius: 3.3, distance: 44, realAU: 5.204, period: 11.86, spin: 2.4, tilt: 3.13,
     perihelion: '740.5M km · 4.951 AU', aphelion: '816.6M km · 5.457 AU', inclination: '1.30°', eccentricity: '0.0489',
@@ -1189,6 +1709,7 @@ const PLANETS = [
     ]
   },
   {
+    id: 'saturn', hasDossier: true, simMass: 0.286, inclinationDeg: 2.49,
     name: 'Saturn', code: 'SAT', designation: 'SOL-VI // GAS GIANT', type: 'Gas Giant / Ring System Archipelago',
     radius: 2.7, distance: 58, realAU: 9.582, period: 29.46, spin: 2.2, tilt: 26.73,
     perihelion: '1.35B km · 9.041 AU', aphelion: '1.51B km · 10.12 AU', inclination: '2.49°', eccentricity: '0.0565',
@@ -1217,6 +1738,7 @@ const PLANETS = [
     ]
   },
   {
+    id: 'uranus', hasDossier: true, simMass: 0.0437, inclinationDeg: 0.77,
     name: 'Uranus', code: 'URA', designation: 'SOL-VII // ICE GIANT', type: 'Ice Giant / Extreme Obliquity Cryosphere',
     radius: 1.8, distance: 71, realAU: 19.20, period: 84.01, spin: -1.4, tilt: 97.77,
     perihelion: '2.74B km · 18.33 AU', aphelion: '3.00B km · 20.06 AU', inclination: '0.77°', eccentricity: '0.0463',
@@ -1245,6 +1767,7 @@ const PLANETS = [
     ]
   },
   {
+    id: 'neptune', hasDossier: true, simMass: 0.0515, inclinationDeg: 1.77,
     name: 'Neptune', code: 'NEP', designation: 'SOL-VIII // ICE GIANT', type: 'Ice Giant / Supersonic Methane Cloudscape',
     radius: 1.7, distance: 83, realAU: 30.07, period: 164.8, spin: 1.5, tilt: 28.32,
     perihelion: '4.46B km · 29.81 AU', aphelion: '4.54B km · 30.33 AU', inclination: '1.77°', eccentricity: '0.0095',
@@ -1272,8 +1795,10 @@ const PLANETS = [
   }
 ];
 
-const ORBIT_BASE = 0.35;
 let timeScale = 1;
+let gMultiplier = 1;
+let gravityG = DEFAULT_G;
+let collisionMode = 'merge'; // 'merge' | 'pass'
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /* ------------------------------------------------------------------ *
@@ -1298,7 +1823,7 @@ const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = true;
 controls.dampingFactor = 0.05;
 controls.minDistance = 3.2;
-controls.maxDistance = 750;
+controls.maxDistance = 900;
 
 /* ------------------------------------------------------------------ *
  * 4. CINEMATIC PROCEDURAL CELESTIAL BACKGROUND & MILKY WAY
@@ -1308,16 +1833,13 @@ function createMilkyWaySkybox() {
   c.width = 2048; c.height = 1024;
   const g = c.getContext('2d');
 
-  // Deep space base
   g.fillStyle = '#020309';
   g.fillRect(0, 0, 2048, 1024);
 
-  // Milky Way Galactic Dust Lane (tilted diagonal cosmic cloud band)
   g.save();
   g.translate(1024, 512);
-  g.rotate(-0.35); // tilt galactic plane
-  
-  // Outer cosmic violet diffuse halo
+  g.rotate(-0.35);
+
   const outerGrad = g.createRadialGradient(0, 0, 50, 0, 0, 900);
   outerGrad.addColorStop(0, 'rgba(38, 22, 60, 0.45)');
   outerGrad.addColorStop(0.3, 'rgba(18, 28, 65, 0.3)');
@@ -1326,7 +1848,6 @@ function createMilkyWaySkybox() {
   g.fillStyle = outerGrad;
   g.fillRect(-1200, -500, 2400, 1000);
 
-  // Core bright galactic emission
   const coreGrad = g.createRadialGradient(0, 0, 10, 0, 0, 450);
   coreGrad.addColorStop(0, 'rgba(255, 230, 190, 0.6)');
   coreGrad.addColorStop(0.2, 'rgba(220, 160, 90, 0.35)');
@@ -1335,7 +1856,6 @@ function createMilkyWaySkybox() {
   g.fillStyle = coreGrad;
   g.fillRect(-800, -250, 1600, 500);
 
-  // Interstellar dark absorption dust rifts
   for (let i = 0; i < 40; i++) {
     const rx = (Math.random() - 0.5) * 1400;
     const ry = (Math.random() - 0.5) * 100;
@@ -1348,7 +1868,6 @@ function createMilkyWaySkybox() {
   }
   g.restore();
 
-  // 10,000 embedded stellar dots directly into panoramic sky
   for (let i = 0; i < 10000; i++) {
     const x = Math.random() * 2048, y = Math.random() * 1024;
     const r = Math.random() * 1.2;
@@ -1369,7 +1888,7 @@ function createMilkyWaySkybox() {
 createMilkyWaySkybox();
 
 /* ------------------------------------------------------------------ *
- * 5. TEXTURE LOADER WITH DUAL-PATH FALLBACK & CINEMATIC LOADER
+ * 5. TEXTURE LOADER WITH CACHE, FALLBACK & CINEMATIC LOADER
  * ------------------------------------------------------------------ */
 const loadingScreen = document.getElementById('loading-screen');
 const loaderStatus = document.getElementById('loader-status');
@@ -1393,11 +1912,11 @@ function updateLoaderUI(loaded, total) {
     } else if (pct < 55) {
       loaderStatus.textContent = 'ACQUIRING NASA PLANETARY ATLAS & SURFACE MAPS...';
     } else if (pct < 85) {
-      loaderStatus.textContent = 'SOLVING KEPLERIAN EPHEMERIS & ORBITAL MATRICES...';
+      loaderStatus.textContent = 'SOLVING N-BODY GRAVITATIONAL EPHEMERIS...';
     } else if (pct < 100) {
       loaderStatus.textContent = 'CALIBRATING 1,800-BODY ASTEROID BELT...';
     } else {
-      loaderStatus.textContent = 'MISSION CONTROL READY // ALL SYSTEMS NOMINAL';
+      loaderStatus.textContent = 'SANDBOX READY // VELOCITY VERLET ACTIVE';
     }
   }
 }
@@ -1416,9 +1935,7 @@ function dismissLoadingScreen() {
 }
 
 const loadingManager = new THREE.LoadingManager(
-  () => {
-    dismissLoadingScreen();
-  },
+  () => dismissLoadingScreen(),
   (url, loaded, total) => {
     assetsLoaded = loaded;
     updateLoaderUI(loaded, Math.max(total, totalAssetsExpected));
@@ -1429,14 +1946,15 @@ const loadingManager = new THREE.LoadingManager(
   }
 );
 
-// Fallback safety timeout so screen always dismisses cleanly
 setTimeout(dismissLoadingScreen, 3500);
 
 const textureLoader = new THREE.TextureLoader(loadingManager);
 const fallbackCDN = 'https://raw.githubusercontent.com/jeromeetienne/threex.planets/master/images/';
+const textureCache = new Map();
 
 function loadTexture(name) {
   if (!name) return null;
+  if (textureCache.has(name)) return textureCache.get(name);
   const tex = textureLoader.load(
     `textures/${name}`,
     undefined,
@@ -1450,56 +1968,35 @@ function loadTexture(name) {
     }
   );
   tex.colorSpace = THREE.SRGBColorSpace;
+  textureCache.set(name, tex);
   return tex;
 }
 
-function makeGlowTexture() {
+// White radial glow texture tinted per-star via SpriteMaterial.color
+const sharedGlowTexture = (() => {
   const c = document.createElement('canvas');
   c.width = c.height = 512;
   const g = c.getContext('2d');
   const grad = g.createRadialGradient(256, 256, 0, 256, 256, 256);
-  grad.addColorStop(0, 'rgba(255,240,190,1)');
-  grad.addColorStop(0.2, 'rgba(255,185,70,0.7)');
-  grad.addColorStop(0.5, 'rgba(255,115,25,0.18)');
-  grad.addColorStop(0.8, 'rgba(255,75,10,0.04)');
-  grad.addColorStop(1, 'rgba(255,50,0,0)');
+  grad.addColorStop(0, 'rgba(255,255,255,1)');
+  grad.addColorStop(0.22, 'rgba(255,240,210,0.72)');
+  grad.addColorStop(0.5, 'rgba(255,200,150,0.2)');
+  grad.addColorStop(0.8, 'rgba(255,160,100,0.04)');
+  grad.addColorStop(1, 'rgba(255,120,60,0)');
   g.fillStyle = grad;
   g.fillRect(0, 0, 512, 512);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
-}
+})();
 
 /* ------------------------------------------------------------------ *
- * 6. SUN & LIGHTING
+ * 6. AMBIENT & OBSERVATORY FILL LIGHTING (STARS ADD POINT LIGHTS)
  * ------------------------------------------------------------------ */
-const sunTex = loadTexture('sunmap.jpg');
-const sun = new THREE.Mesh(
-  new THREE.SphereGeometry(6.8, 64, 32),
-  new THREE.MeshBasicMaterial({ map: sunTex, toneMapped: false })
-);
-scene.add(sun);
-
-const glow = new THREE.Sprite(new THREE.SpriteMaterial({
-  map: makeGlowTexture(), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false
-}));
-glow.scale.setScalar(38);
-sun.add(glow);
-
-const sunLight = new THREE.PointLight(0xfff6ea, 4.2, 0, 0);
-sunLight.castShadow = true;
-sunLight.shadow.mapSize.set(2048, 2048);
-sunLight.shadow.camera.near = 1;
-sunLight.shadow.camera.far = 300;
-sunLight.shadow.bias = -0.0003;
-sun.add(sunLight);
-
-// Primary ambient space lighting
 const ambientLight = new THREE.AmbientLight(0x8fa2d4, 0.28);
 scene.add(ambientLight);
 
-// Secondary fill directional light for "OBSERVATORY FILL LIGHT" mode
-const fillLight = new THREE.DirectionalLight(0xb0c4de, 0.0); // toggled via button
+const fillLight = new THREE.DirectionalLight(0xb0c4de, 0.0);
 scene.add(fillLight);
 
 /* ------------------------------------------------------------------ *
@@ -1527,36 +2024,93 @@ function makeStarfield(count = 9500) {
 scene.add(makeStarfield());
 
 /* ------------------------------------------------------------------ *
- * 8. ASTEROID BELT (1,800 bodies)
+ * 8. ASTEROID BELT (1,800 TEST-PARTICLE BODIES UNDER GRAVITY)
  * ------------------------------------------------------------------ */
 const asteroidCount = 1800;
 const asteroidGeo = new THREE.DodecahedronGeometry(0.09, 0);
 const asteroidMat = new THREE.MeshStandardMaterial({ color: '#7a746e', roughness: 0.92, metalness: 0.08 });
 const asteroidBelt = new THREE.InstancedMesh(asteroidGeo, asteroidMat, asteroidCount);
 asteroidBelt.castShadow = asteroidBelt.receiveShadow = true;
-
-const dummy = new THREE.Object3D();
-const asteroidData = [];
-for (let i = 0; i < asteroidCount; i++) {
-  const dist = 35.5 + (Math.random() - 0.5) * 6.0;
-  const angle = Math.random() * Math.PI * 2;
-  const y = (Math.random() - 0.5) * 1.8;
-  const speed = (0.28 / Math.sqrt(dist / 24)) * (0.9 + Math.random() * 0.2);
-  const rotX = Math.random() * 0.04, rotY = Math.random() * 0.04;
-  const scale = 0.5 + Math.random() * 1.3;
-  asteroidData.push({ dist, angle, y, speed, rotX, rotY, scale });
-
-  dummy.position.set(Math.cos(angle) * dist, y, -Math.sin(angle) * dist);
-  dummy.scale.setScalar(scale);
-  dummy.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, 0);
-  dummy.updateMatrix();
-  asteroidBelt.setMatrixAt(i, dummy.matrix);
-}
-asteroidBelt.instanceMatrix.needsUpdate = true;
 scene.add(asteroidBelt);
 
+const dummy = new THREE.Object3D();
+const asteroidData = new Array(asteroidCount);
+
+function resetAsteroidBelt() {
+  const mu = gravityG * SUN_DEFAULT_MASS;
+  for (let i = 0; i < asteroidCount; i++) {
+    const dist = 35.5 + (Math.random() - 0.5) * 6.0;
+    const angle = Math.random() * Math.PI * 2;
+    const py = (Math.random() - 0.5) * 1.8;
+    const px = Math.cos(angle) * dist;
+    const pz = -Math.sin(angle) * dist;
+    const speed = Math.sqrt(Math.max(0, mu) / dist) * (0.97 + Math.random() * 0.06);
+    const vx = -Math.sin(angle) * speed;
+    const vy = (Math.random() - 0.5) * 0.15;
+    const vz = -Math.cos(angle) * speed;
+    const rx = Math.random() * Math.PI;
+    const ry = Math.random() * Math.PI;
+    const rotX = Math.random() * 0.6;
+    const rotY = Math.random() * 0.6;
+    const scale = 0.5 + Math.random() * 1.3;
+
+    asteroidData[i] = { px, py, pz, vx, vy, vz, rx, ry, rotX, rotY, scale };
+    dummy.position.set(px, py, pz);
+    dummy.scale.setScalar(scale);
+    dummy.rotation.set(rx, ry, 0);
+    dummy.updateMatrix();
+    asteroidBelt.setMatrixAt(i, dummy.matrix);
+  }
+  asteroidBelt.instanceMatrix.needsUpdate = true;
+}
+
+function stepAsteroids(simDt) {
+  if (simDt <= 0 || !asteroidBelt.visible) return;
+  const attractors = [];
+  for (let j = 0; j < bodies.length; j++) {
+    if (bodies[j].mass >= 0.1) attractors.push(bodies[j]);
+  }
+  const substeps = simDt > 0.04 ? 2 : 1;
+  const h = Math.min(simDt, 0.16) / substeps;
+  const epsSq = 2.25; // softening^2 = 1.5^2
+
+  for (let i = 0; i < asteroidCount; i++) {
+    const a = asteroidData[i];
+    for (let s = 0; s < substeps; s++) {
+      let ax = 0, ay = 0, az = 0;
+      if (gravityG > 0) {
+        for (let j = 0; j < attractors.length; j++) {
+          const b = attractors[j];
+          const dx = b.pos.x - a.px;
+          const dy = b.pos.y - a.py;
+          const dz = b.pos.z - a.pz;
+          const d2 = dx * dx + dy * dy + dz * dz + epsSq;
+          const f = (gravityG * b.mass) / (d2 * Math.sqrt(d2));
+          ax += dx * f;
+          ay += dy * f;
+          az += dz * f;
+        }
+      }
+      a.vx += ax * h;
+      a.vy += ay * h;
+      a.vz += az * h;
+      a.px += a.vx * h;
+      a.py += a.vy * h;
+      a.pz += a.vz * h;
+    }
+    a.rx += a.rotX * simDt;
+    a.ry += a.rotY * simDt;
+    dummy.position.set(a.px, a.py, a.pz);
+    dummy.scale.setScalar(a.scale);
+    dummy.rotation.set(a.rx, a.ry, 0);
+    dummy.updateMatrix();
+    asteroidBelt.setMatrixAt(i, dummy.matrix);
+  }
+  asteroidBelt.instanceMatrix.needsUpdate = true;
+}
+
 /* ------------------------------------------------------------------ *
- * 9. RINGS & ORBIT TRAILS
+ * 9. RINGS, DYNAMIC ORBIT TRAILS & 3D VECTOR HELPERS
  * ------------------------------------------------------------------ */
 function makePhotorealisticRings(texName, innerRadius, outerRadius) {
   const ringGeo = new THREE.RingGeometry(innerRadius, outerRadius, 128, 8);
@@ -1586,70 +2140,189 @@ function makePhotorealisticRings(texName, innerRadius, outerRadius) {
   return mesh;
 }
 
-function makeOrbitLine(distance) {
+function makeMoonOrbitLine(distance) {
   const pts = [];
-  for (let i = 0; i <= 256; i++) {
-    const a = (i / 256) * Math.PI * 2;
+  for (let i = 0; i <= 96; i++) {
+    const a = (i / 96) * Math.PI * 2;
     pts.push(new THREE.Vector3(Math.cos(a) * distance, 0, Math.sin(a) * distance));
   }
   return new THREE.LineLoop(
     new THREE.BufferGeometry().setFromPoints(pts),
-    new THREE.LineBasicMaterial({ color: 0x00f0ff, transparent: true, opacity: 0.12 })
+    new THREE.LineBasicMaterial({ color: 0x00f0ff, transparent: true, opacity: 0.08 })
   );
 }
 
-/* ------------------------------------------------------------------ *
- * 10. PLANET CREATION & 3D RETICLE MARKERS
- * ------------------------------------------------------------------ */
+const TRAIL_MAX = 360;
 const orbitLinesGroup = new THREE.Group();
 scene.add(orbitLinesGroup);
-const markersContainer = document.getElementById('markers-container');
-let markersVisible = true;
 
-const bodies = PLANETS.map((p, i) => {
+const vectorsGroup = new THREE.Group();
+scene.add(vectorsGroup);
+
+function makeDynamicTrail(color) {
+  const positions = new Float32Array(TRAIL_MAX * 3);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geo.setDrawRange(0, 0);
+  const mat = new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.34 });
+  return new THREE.Line(geo, mat);
+}
+
+function pushTrailPoint(b, force = false) {
+  const dx = b.pos.x - b.lastTrailPos.x;
+  const dy = b.pos.y - b.lastTrailPos.y;
+  const dz = b.pos.z - b.lastTrailPos.z;
+  if (!force && b.trailCount > 0 && dx * dx + dy * dy + dz * dz < 0.12) return;
+
+  const attr = b.trail.geometry.attributes.position;
+  const arr = attr.array;
+  if (b.trailCount < TRAIL_MAX) {
+    const idx = b.trailCount * 3;
+    arr[idx] = b.pos.x;
+    arr[idx + 1] = b.pos.y;
+    arr[idx + 2] = b.pos.z;
+    b.trailCount++;
+  } else {
+    arr.copyWithin(0, 3);
+    const idx = (TRAIL_MAX - 1) * 3;
+    arr[idx] = b.pos.x;
+    arr[idx + 1] = b.pos.y;
+    arr[idx + 2] = b.pos.z;
+  }
+  b.lastTrailPos.set(b.pos.x, b.pos.y, b.pos.z);
+  b.trail.geometry.setDrawRange(0, b.trailCount);
+  attr.needsUpdate = true;
+}
+
+function clearAllTrails() {
+  for (const b of bodies) {
+    b.trailCount = 0;
+    b.trail.geometry.setDrawRange(0, 0);
+    pushTrailPoint(b, true);
+  }
+}
+
+/* ------------------------------------------------------------------ *
+ * 10. UNIFIED DYNAMIC BODY REGISTRY & FACTORY
+ * ------------------------------------------------------------------ */
+const markersContainer = document.getElementById('markers-container');
+const carousel = document.getElementById('planet-carousel');
+const telBodies = document.getElementById('telemetry-bodies');
+const telG = document.getElementById('telemetry-g');
+const telMode = document.getElementById('telemetry-mode');
+
+let markersVisible = true;
+const bodies = [];
+const bodyRegistry = new Map();
+let customCounter = 1;
+
+function getPrimaryStar() {
+  const sun = bodies.find((b) => b.id === 'sun');
+  if (sun) return sun;
+  const star = bodies.find((b) => b.isStar);
+  if (star) return star;
+  return bodies.reduce((best, cur) => (!best || cur.mass > best.mass ? cur : best), null);
+}
+
+function updateBodyCountHUD() {
+  if (telBodies) telBodies.textContent = String(bodies.length);
+}
+
+function makeBodyCode(name) {
+  const clean = name.replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
+  return (clean.slice(0, 3) || 'BDY').padEnd(3, 'X');
+}
+
+function createBody(spec) {
+  const id = spec.id || `custom-${customCounter++}`;
   const group = new THREE.Group();
   const tilt = new THREE.Group();
-  tilt.rotation.z = THREE.MathUtils.degToRad(p.tilt);
+  tilt.rotation.z = THREE.MathUtils.degToRad(spec.tilt || 0);
 
-  const matConfig = {
-    map: loadTexture(p.texName),
-    roughness: p.roughness ?? 0.85,
-    metalness: 0.02
-  };
-  if (p.bumpName) {
-    matConfig.bumpMap = loadTexture(p.bumpName);
-    matConfig.bumpScale = p.bumpScale ?? 0.04;
-  }
-  if (p.specName) {
-    matConfig.roughnessMap = loadTexture(p.specName);
-    matConfig.roughness = 0.9;
+  let mesh;
+  let glow = null;
+  let pointLight = null;
+
+  if (spec.isStar) {
+    const starMat = spec.texName
+      ? new THREE.MeshBasicMaterial({ map: loadTexture(spec.texName), toneMapped: false })
+      : new THREE.MeshBasicMaterial({ color: spec.color || '#ffb12e', toneMapped: false });
+    mesh = new THREE.Mesh(new THREE.SphereGeometry(spec.radius, 48, 24), starMat);
+
+    glow = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: sharedGlowTexture,
+      color: spec.id === 'sun' ? 0xffc766 : (spec.color || '#ffcf70'),
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      transparent: true,
+      toneMapped: false
+    }));
+    glow.scale.setScalar(spec.radius * 5.6);
+    group.add(glow);
+
+    if (spec.id === 'sun') {
+      pointLight = new THREE.PointLight(0xfff6ea, 4.2, 0, 0);
+      pointLight.castShadow = true;
+      pointLight.shadow.mapSize.set(2048, 2048);
+      pointLight.shadow.camera.near = 1;
+      pointLight.shadow.camera.far = 300;
+      pointLight.shadow.bias = -0.0003;
+      group.add(pointLight);
+    } else {
+      // Cap custom star PointLights at 3 so WebGL shader lighting stays fast
+      const activeCustomLights = bodies.filter((b) => b.isStar && b.id !== 'sun' && b.pointLight).length;
+      if (activeCustomLights < 3) {
+        pointLight = new THREE.PointLight(spec.color || 0x99d6ff, 2.6, 0, 0);
+        group.add(pointLight);
+      }
+    }
+  } else {
+    const matConfig = {
+      roughness: spec.roughness ?? 0.85,
+      metalness: spec.metalness ?? 0.04
+    };
+    if (spec.texName) {
+      matConfig.map = loadTexture(spec.texName);
+    } else {
+      matConfig.color = spec.color || '#38ef7d';
+    }
+    if (spec.bumpName) {
+      matConfig.bumpMap = loadTexture(spec.bumpName);
+      matConfig.bumpScale = spec.bumpScale ?? 0.04;
+    }
+    if (spec.specName) {
+      matConfig.roughnessMap = loadTexture(spec.specName);
+      matConfig.roughness = 0.9;
+    }
+    mesh = new THREE.Mesh(
+      new THREE.SphereGeometry(spec.radius, spec.texName ? 64 : 32, spec.texName ? 32 : 16),
+      new THREE.MeshStandardMaterial(matConfig)
+    );
+    mesh.castShadow = mesh.receiveShadow = true;
   }
 
-  const mat = new THREE.MeshStandardMaterial(matConfig);
-  const mesh = new THREE.Mesh(new THREE.SphereGeometry(p.radius, 64, 32), mat);
-  mesh.castShadow = mesh.receiveShadow = true;
-  mesh.userData.index = i;
+  mesh.userData.bodyId = id;
   tilt.add(mesh);
 
   let clouds = null;
-  if (p.hasClouds) {
+  if (spec.hasClouds) {
     const cloudTex = loadTexture('earthcloudmaptrans.jpg');
     const cloudMat = new THREE.MeshStandardMaterial({
       color: 0xffffff, alphaMap: cloudTex, transparent: true, opacity: 0.85,
       blending: THREE.NormalBlending, depthWrite: false
     });
-    clouds = new THREE.Mesh(new THREE.SphereGeometry(p.radius * 1.018, 64, 32), cloudMat);
+    clouds = new THREE.Mesh(new THREE.SphereGeometry(spec.radius * 1.018, 64, 32), cloudMat);
     tilt.add(clouds);
   }
 
-  if (p.ringTex) {
-    const ringMesh = makePhotorealisticRings(p.ringTex, p.ringInner, p.ringOuter);
-    tilt.add(ringMesh);
+  if (spec.ringTex) {
+    tilt.add(makePhotorealisticRings(spec.ringTex, spec.ringInner, spec.ringOuter));
   }
 
+  // shortcut: moons remain visual child orbits because planet radii are scaled ~50x vs orbital distances; upgrade to hierarchical Hill-sphere N-body if true-scale distances are used.
   const moonMeshes = [];
-  if (p.moons) {
-    for (const m of p.moons) {
+  if (spec.moons) {
+    for (const m of spec.moons) {
       const moonGroup = new THREE.Group();
       const mMatConfig = { roughness: 0.9 };
       if (m.texName) {
@@ -1669,8 +2342,7 @@ const bodies = PLANETS.map((p, i) => {
       moonGroup.add(mMesh);
       tilt.add(moonGroup);
 
-      const mLine = makeOrbitLine(m.distance);
-      mLine.material.opacity = 0.08;
+      const mLine = makeMoonOrbitLine(m.distance);
       tilt.add(mLine);
 
       moonMeshes.push({ ...m, group: moonGroup, mesh: mMesh, angle: Math.random() * Math.PI * 2 });
@@ -1680,35 +2352,156 @@ const bodies = PLANETS.map((p, i) => {
   group.add(tilt);
   scene.add(group);
 
-  const line = makeOrbitLine(p.distance);
-  orbitLinesGroup.add(line);
+  const pos = spec.pos ? { ...spec.pos } : vec3(0, 0, 0);
+  const vel = spec.vel ? { ...spec.vel } : vec3(0, 0, 0);
+  group.position.set(pos.x, pos.y, pos.z);
 
-  // In-scene 3D Floating Reticle Marker
+  const trail = makeDynamicTrail(spec.color || '#00f0ff');
+  orbitLinesGroup.add(trail);
+
+  const velArrow = new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), new THREE.Vector3(), 1, 0x00f0ff, 0.7, 0.4);
+  const accArrow = new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), new THREE.Vector3(), 1, 0xffb12e, 0.6, 0.35);
+  vectorsGroup.add(velArrow, accArrow);
+
+  const code = spec.code || makeBodyCode(spec.name || 'BODY');
   const markerEl = document.createElement('div');
   markerEl.className = 'planet-marker';
-  markerEl.style.setProperty('--p-color', p.color);
-  markerEl.setAttribute('aria-label', `Select ${p.name}`);
+  markerEl.style.setProperty('--p-color', spec.color || '#00f0ff');
+  markerEl.setAttribute('aria-label', `Select ${spec.name}`);
   markerEl.innerHTML = `
     <div class="marker-reticle"></div>
     <div class="marker-tag">
-      <span>${p.code}</span>
-      <span class="m-dist">${p.realAU} AU</span>
+      <span>${code}</span>
+      <span class="m-dist"></span>
     </div>
   `;
+  const markerDistEl = markerEl.querySelector('.m-dist');
   markerEl.addEventListener('click', () => {
     playUiClick(1200);
-    select(i);
+    select(id);
   });
   markersContainer.append(markerEl);
 
-  return { ...p, group, mesh, clouds, tilt, moonsList: moonMeshes, line, markerEl, angle: Math.random() * Math.PI * 2 };
-});
-const pickables = bodies.map((b) => b.mesh);
+  const pillEl = document.createElement('button');
+  pillEl.className = 'planet-pill';
+  pillEl.dataset.bodyId = id;
+  pillEl.setAttribute('aria-label', `Select ${spec.name}`);
+  const hotkeyLabel = spec.hotkeyLabel ?? '';
+  pillEl.innerHTML = `
+    <span class="p-dot" style="background:${spec.color || '#00f0ff'}; color:${spec.color || '#00f0ff'}"></span>
+    <span class="p-code">${code}</span>
+    ${hotkeyLabel !== '' ? `<span class="p-num">${hotkeyLabel}</span>` : ''}
+  `;
+  pillEl.addEventListener('click', () => {
+    playUiClick(1200);
+    select(id);
+  });
+  carousel.append(pillEl);
+
+  const mass = Math.max(0.0001, Number(spec.simMass ?? spec.mass ?? 0.5));
+  const massText = spec.massText || (typeof spec.mass === 'string' ? spec.mass : `${formatMass(mass)} sim`);
+  const body = {
+    ...spec,
+    id,
+    code,
+    mass,
+    massText,
+    initialMass: mass,
+    radius: spec.radius,
+    baseRadius: spec.radius,
+    isStar: Boolean(spec.isStar),
+    isCustom: Boolean(spec.isCustom),
+    hasDossier: Boolean(spec.hasDossier),
+    pinned: Boolean(spec.pinned),
+    spin: spec.spin ?? 0.8,
+    pos,
+    vel,
+    acc: vec3(0, 0, 0),
+    group,
+    tiltGroup: tilt,
+    tilt: spec.tilt ?? 0,
+    mesh,
+    clouds,
+    glow,
+    pointLight,
+    moonsList: moonMeshes,
+    trail,
+    trailCount: 0,
+    lastTrailPos: new THREE.Vector3(pos.x, pos.y, pos.z),
+    velArrow,
+    accArrow,
+    markerEl,
+    markerDistEl,
+    pillEl
+  };
+
+  pushTrailPoint(body, true);
+  bodies.push(body);
+  bodyRegistry.set(id, body);
+  updateBodyCountHUD();
+  return body;
+}
+
+function removeBody(id) {
+  const b = bodyRegistry.get(id);
+  if (!b) return;
+  bodyRegistry.delete(id);
+
+  const idx = bodies.indexOf(b);
+  if (idx >= 0) bodies.splice(idx, 1);
+
+  if (selected && selected.id === id) deselect();
+
+  b.group.traverse((obj) => {
+    if (obj.geometry) obj.geometry.dispose();
+    if (obj.material) {
+      if (Array.isArray(obj.material)) obj.material.forEach((m) => m.dispose());
+      else obj.material.dispose();
+    }
+  });
+  scene.remove(b.group);
+
+  b.trail.geometry.dispose();
+  b.trail.material.dispose();
+  orbitLinesGroup.remove(b.trail);
+
+  if (b.velArrow.dispose) b.velArrow.dispose();
+  if (b.accArrow.dispose) b.accArrow.dispose();
+  vectorsGroup.remove(b.velArrow, b.accArrow);
+
+  b.markerEl.remove();
+  b.pillEl.remove();
+  updateBodyCountHUD();
+}
+
+function handleMerges(merges) {
+  for (const { survivorId, absorbedId } of merges) {
+    let finalSurvivorId = survivorId;
+    while (!bodies.some((b) => b.id === finalSurvivorId)) {
+      const next = merges.find((m) => m.absorbedId === finalSurvivorId);
+      if (!next) break;
+      finalSurvivorId = next.survivorId;
+    }
+
+    if (selected && selected.id === absorbedId) {
+      if (bodies.some((b) => b.id === finalSurvivorId)) select(finalSurvivorId);
+      else deselect();
+    }
+    const survivor = bodies.find((b) => b.id === finalSurvivorId);
+    if (survivor) {
+      const scale = survivor.radius / survivor.baseRadius;
+      survivor.mesh.scale.setScalar(scale);
+      if (survivor.clouds) survivor.clouds.scale.setScalar(scale);
+      if (survivor.glow) survivor.glow.scale.setScalar(survivor.radius * 5.6);
+    }
+    removeBody(absorbedId);
+    playUiClick(180, 0.14);
+  }
+}
 
 /* ------------------------------------------------------------------ *
- * 11. UI INITIALIZATION & POPULATION
+ * 11. UI REFERENCES, MOBILE SHEET & TIME CONTROLS
  * ------------------------------------------------------------------ */
-const carousel = document.getElementById('planet-carousel');
 const drawer = document.getElementById('telemetry-drawer');
 const btnCloseDrawer = document.getElementById('btn-close-drawer');
 const btnSheetToggle = document.getElementById('btn-sheet-toggle');
@@ -1723,6 +2516,7 @@ const hintIcon = document.getElementById('hint-icon');
 const btnPlayPause = document.getElementById('btn-play-pause');
 const playPauseIcon = document.getElementById('play-pause-icon');
 const btnReset = document.getElementById('btn-reset');
+const btnResetSim = document.getElementById('btn-reset-sim');
 const btnTour = document.getElementById('btn-tour');
 const speedPills = document.querySelectorAll('.speed-pill');
 const drawerTabs = document.querySelectorAll('.drawer-tab');
@@ -1759,7 +2553,6 @@ if (sheetHandle) {
   });
 }
 
-// Mobile touch swipe gestures on sheet header
 let touchStartY = 0;
 if (drawerHeader) {
   drawerHeader.addEventListener('touchstart', (e) => {
@@ -1771,11 +2564,8 @@ if (drawerHeader) {
     if (deltaY < -35) {
       setDrawerExpanded(true);
     } else if (deltaY > 35) {
-      if (drawer.classList.contains('expanded')) {
-        setDrawerExpanded(false);
-      } else {
-        deselect();
-      }
+      if (drawer.classList.contains('expanded')) setDrawerExpanded(false);
+      else deselect();
     }
   }, { passive: true });
 }
@@ -1783,7 +2573,6 @@ if (drawerHeader) {
 function applyCameraOffsetForMobile() {
   const isPortraitMobile = window.innerWidth <= 768 && window.innerHeight > window.innerWidth;
   if (isPortraitMobile && selected) {
-    // Vertically shift the projection viewport so the planet renders in upper 35% of the mobile screen
     const yShift = Math.round(window.innerHeight * 0.18);
     camera.setViewOffset(window.innerWidth, window.innerHeight, 0, yShift, window.innerWidth, window.innerHeight);
   } else {
@@ -1792,25 +2581,6 @@ function applyCameraOffsetForMobile() {
   camera.updateProjectionMatrix();
 }
 
-// Populate Bottom Planet Carousel
-const planetPills = bodies.map((b, i) => {
-  const btn = document.createElement('button');
-  btn.className = 'planet-pill';
-  btn.setAttribute('aria-label', `Select ${b.name}`);
-  btn.innerHTML = `
-    <span class="p-dot" style="background:${b.color}; color:${b.color}"></span>
-    <span class="p-code">${b.code}</span>
-    <span class="p-num">${i + 1}</span>
-  `;
-  btn.addEventListener('click', () => {
-    playUiClick(1200);
-    select(i);
-  });
-  carousel.append(btn);
-  return btn;
-});
-
-// Speed Pill Selection
 speedPills.forEach((btn) => {
   btn.addEventListener('click', () => {
     speedPills.forEach((p) => p.classList.remove('active'));
@@ -1822,11 +2592,10 @@ speedPills.forEach((btn) => {
 });
 
 function updatePlayPauseState() {
-  if (timeScale === 0) {
-    playPauseIcon.innerHTML = '<polygon points="5 3 19 12 5 21 5 3"/>';
-  } else {
-    playPauseIcon.innerHTML = '<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>';
-  }
+  audio.setSimPaused(timeScale === 0);
+  playPauseIcon.innerHTML = timeScale === 0
+    ? '<polygon points="5 3 19 12 5 21 5 3"/>'
+    : '<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>';
 }
 
 let pausedMemorySpeed = 1;
@@ -1837,29 +2606,35 @@ btnPlayPause.addEventListener('click', () => {
   } else {
     timeScale = pausedMemorySpeed || 1;
   }
-  speedPills.forEach((p) => {
-    p.classList.toggle('active', Number(p.dataset.speed) === timeScale);
-  });
+  speedPills.forEach((p) => p.classList.toggle('active', Number(p.dataset.speed) === timeScale));
   playUiClick(timeScale > 0 ? 1600 : 900);
   updatePlayPauseState();
 });
 
-// Drawer Tabs Switching
+function activateTab(tabName) {
+  drawerTabs.forEach((t) => t.classList.toggle('active', t.dataset.tab === tabName));
+  tabPanes.forEach((p) => p.classList.toggle('active', p.id === `pane-${tabName}`));
+}
+
 drawerTabs.forEach((tab) => {
   tab.addEventListener('click', () => {
-    drawerTabs.forEach((t) => t.classList.remove('active'));
-    tabPanes.forEach((p) => p.classList.remove('active'));
-    tab.classList.add('active');
-    document.getElementById(`pane-${tab.dataset.tab}`).classList.add('active');
+    activateTab(tab.dataset.tab);
     playUiClick(1100);
   });
 });
 
-// Layer Toggles
+// Top HUD Layer Toggles
+const btnToggleVectors = document.getElementById('btn-toggle-vectors');
 const btnToggleMarkers = document.getElementById('btn-toggle-markers');
 const btnToggleOrbits = document.getElementById('btn-toggle-orbits');
 const btnToggleBelt = document.getElementById('btn-toggle-belt');
 const btnLightMode = document.getElementById('btn-light-mode');
+
+btnToggleVectors.addEventListener('click', () => {
+  vectorsGroup.visible = !vectorsGroup.visible;
+  btnToggleVectors.classList.toggle('active', vectorsGroup.visible);
+  playUiClick(1300);
+});
 
 btnToggleMarkers.addEventListener('click', () => {
   markersVisible = !markersVisible;
@@ -1890,7 +2665,249 @@ btnLightMode.addEventListener('click', () => {
 });
 
 /* ------------------------------------------------------------------ *
- * 12. PLANET SELECTION & TELEMETRY POPULATION
+ * 12. SANDBOX SPAWNER, GLOBAL PHYSICS & CLICK-TO-PLACE MODE
+ * ------------------------------------------------------------------ */
+const sandboxPanel = document.getElementById('sandbox-panel');
+const btnSandbox = document.getElementById('btn-sandbox');
+const btnCloseSandbox = document.getElementById('btn-close-sandbox');
+const placeBanner = document.getElementById('place-banner');
+const spawnPresetsEl = document.getElementById('spawn-presets');
+const spawnNameInput = document.getElementById('spawn-name');
+const spawnMassSlider = document.getElementById('spawn-mass-slider');
+const spawnMassInput = document.getElementById('spawn-mass');
+const spawnMassReadout = document.getElementById('spawn-mass-readout');
+const spawnRadiusSlider = document.getElementById('spawn-radius');
+const spawnRadiusVal = document.getElementById('spawn-radius-val');
+const spawnColorInput = document.getElementById('spawn-color');
+const spawnXInput = document.getElementById('spawn-x');
+const spawnYInput = document.getElementById('spawn-y');
+const spawnZInput = document.getElementById('spawn-z');
+const spawnAutoOrbit = document.getElementById('spawn-auto-orbit');
+const spawnVxInput = document.getElementById('spawn-vx');
+const spawnVyInput = document.getElementById('spawn-vy');
+const spawnVzInput = document.getElementById('spawn-vz');
+const btnSpawnNow = document.getElementById('btn-spawn-now');
+const btnPlaceMode = document.getElementById('btn-place-mode');
+const globalGSlider = document.getElementById('global-g-slider');
+const globalGVal = document.getElementById('global-g-val');
+const btnCollisions = document.getElementById('btn-collisions');
+const btnClearTrails = document.getElementById('btn-clear-trails');
+const btnPanelReset = document.getElementById('btn-panel-reset');
+
+const SPAWN_PRESETS = {
+  rocky: { label: 'Exoplanet', mass: 0.5, radius: 1.1, color: '#38ef7d', isStar: false },
+  gas: { label: 'Gas-Giant', mass: 3.5, radius: 2.8, color: '#e08955', isStar: false },
+  comet: { label: 'Comet', mass: 0.002, radius: 0.45, color: '#7be8ff', isStar: false },
+  star: { label: 'Rogue-Star', mass: 650, radius: 4.8, color: '#70c8ff', isStar: true }
+};
+let activePresetKey = 'rocky';
+let placeMode = false;
+let isDraggingSpawn = false;
+const placeStart = new THREE.Vector3();
+const eclipticPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+const planeHit = new THREE.Vector3();
+
+// Live 3D preview ghost sphere & launch velocity arrow for Place Mode
+const placePreviewGroup = new THREE.Group();
+placePreviewGroup.visible = false;
+const placeGhostMesh = new THREE.Mesh(
+  new THREE.SphereGeometry(1, 24, 16),
+  new THREE.MeshBasicMaterial({ color: 0x00f0ff, wireframe: true, transparent: true, opacity: 0.65 })
+);
+const placeArrow = new THREE.ArrowHelper(new THREE.Vector3(0, 0, -1), new THREE.Vector3(), 6, 0x00f0ff, 1.2, 0.7);
+placePreviewGroup.add(placeGhostMesh, placeArrow);
+scene.add(placePreviewGroup);
+
+function formatMass(m) {
+  if (m >= 100) return m.toFixed(0);
+  if (m >= 1) return m.toFixed(2);
+  if (m >= 0.01) return m.toFixed(4);
+  return m.toFixed(5);
+}
+
+function massToSlider(m) {
+  return Math.log10(Math.max(1e-4, m));
+}
+
+function setSpawnMass(m) {
+  const clamped = Math.max(0.0001, Math.min(5000, m));
+  spawnMassInput.value = formatMass(clamped);
+  spawnMassReadout.textContent = formatMass(clamped);
+  spawnMassSlider.value = String(Math.max(-3, Math.min(3.5, massToSlider(clamped))));
+}
+
+function refreshSpawnAutoVelocity() {
+  if (!spawnAutoOrbit.checked) return;
+  const primary = getPrimaryStar();
+  if (!primary) return;
+  const pos = vec3(
+    Number(spawnXInput.value) || 0,
+    Number(spawnYInput.value) || 0,
+    Number(spawnZInput.value) || 0
+  );
+  const vCirc = computeCircularVelocity(pos, primary.pos, primary.mass, gravityG);
+  spawnVxInput.value = (vCirc.x + primary.vel.x).toFixed(2);
+  spawnVyInput.value = (vCirc.y + primary.vel.y).toFixed(2);
+  spawnVzInput.value = (vCirc.z + primary.vel.z).toFixed(2);
+}
+
+function applySpawnPreset(key) {
+  activePresetKey = key;
+  const preset = SPAWN_PRESETS[key];
+  spawnPresetsEl.querySelectorAll('.mini-btn').forEach((b) => {
+    b.classList.toggle('active', b.dataset.preset === key);
+  });
+  spawnNameInput.value = `${preset.label}-${customCounter}`;
+  setSpawnMass(preset.mass);
+  spawnRadiusSlider.value = String(preset.radius);
+  spawnRadiusVal.textContent = preset.radius.toFixed(2);
+  spawnColorInput.value = preset.color;
+  placeGhostMesh.material.color.set(preset.color);
+  refreshSpawnAutoVelocity();
+}
+
+spawnPresetsEl.querySelectorAll('.mini-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    applySpawnPreset(btn.dataset.preset);
+    playUiClick(1250);
+  });
+});
+
+spawnMassSlider.addEventListener('input', () => {
+  setSpawnMass(Math.pow(10, Number(spawnMassSlider.value)));
+});
+spawnMassInput.addEventListener('input', () => {
+  const v = Number(spawnMassInput.value);
+  if (Number.isFinite(v) && v > 0) {
+    spawnMassReadout.textContent = formatMass(v);
+    spawnMassSlider.value = String(Math.max(-3, Math.min(3.5, massToSlider(v))));
+  }
+});
+spawnRadiusSlider.addEventListener('input', () => {
+  spawnRadiusVal.textContent = Number(spawnRadiusSlider.value).toFixed(2);
+});
+spawnColorInput.addEventListener('input', () => {
+  placeGhostMesh.material.color.set(spawnColorInput.value);
+});
+[spawnXInput, spawnYInput, spawnZInput].forEach((inp) => {
+  inp.addEventListener('input', refreshSpawnAutoVelocity);
+});
+spawnAutoOrbit.addEventListener('change', refreshSpawnAutoVelocity);
+[spawnVxInput, spawnVyInput, spawnVzInput].forEach((inp) => {
+  inp.addEventListener('input', () => { spawnAutoOrbit.checked = false; });
+});
+
+function setSandboxOpen(open) {
+  sandboxPanel.classList.toggle('open', open);
+  btnSandbox.classList.toggle('active', open);
+  if (open) {
+    refreshSpawnAutoVelocity();
+    if (window.innerWidth <= 768) deselect();
+  } else {
+    setPlaceMode(false);
+  }
+}
+
+function setPlaceMode(active) {
+  placeMode = active;
+  isDraggingSpawn = false;
+  controls.enableRotate = !active;
+  btnPlaceMode.classList.toggle('active', active);
+  btnPlaceMode.textContent = active ? 'EXIT PLACE MODE' : 'CLICK TO PLACE';
+  placeBanner.classList.toggle('active', active);
+  placePreviewGroup.visible = false;
+  telMode.textContent = active ? 'PLACE' : 'N-BODY';
+  telMode.style.color = active ? 'var(--cyan)' : 'var(--green)';
+  canvas.style.cursor = active ? 'crosshair' : '';
+}
+
+btnSandbox.addEventListener('click', () => {
+  setSandboxOpen(!sandboxPanel.classList.contains('open'));
+  playUiClick(1350);
+});
+btnCloseSandbox.addEventListener('click', () => {
+  setSandboxOpen(false);
+  playUiClick(1000);
+});
+btnPlaceMode.addEventListener('click', () => {
+  setPlaceMode(!placeMode);
+  playUiClick(placeMode ? 1600 : 1000);
+});
+
+function spawnConfiguredBody(posOverride = null, velOverride = null) {
+  const preset = SPAWN_PRESETS[activePresetKey] || SPAWN_PRESETS.rocky;
+  const name = (spawnNameInput.value || '').trim() || `${preset.label}-${customCounter}`;
+  const mass = Math.max(0.0001, Number(spawnMassInput.value) || preset.mass);
+  const radius = Math.max(0.2, Math.min(8, Number(spawnRadiusSlider.value) || preset.radius));
+  const color = spawnColorInput.value || preset.color;
+
+  const pos = posOverride
+    ? vec3(posOverride.x, posOverride.y, posOverride.z)
+    : vec3(Number(spawnXInput.value) || 0, Number(spawnYInput.value) || 0, Number(spawnZInput.value) || 0);
+
+  let vel;
+  if (velOverride) {
+    vel = vec3(velOverride.x, velOverride.y, velOverride.z);
+  } else if (spawnAutoOrbit.checked) {
+    const primary = getPrimaryStar();
+    const vCirc = primary ? computeCircularVelocity(pos, primary.pos, primary.mass, gravityG) : vec3(0, 0, 0);
+    vel = primary
+      ? vec3(vCirc.x + primary.vel.x, vCirc.y + primary.vel.y, vCirc.z + primary.vel.z)
+      : vCirc;
+  } else {
+    vel = vec3(Number(spawnVxInput.value) || 0, Number(spawnVyInput.value) || 0, Number(spawnVzInput.value) || 0);
+  }
+
+  const created = createBody({
+    name,
+    designation: preset.isStar ? 'CUSTOM // STAR' : 'CUSTOM // SANDBOX BODY',
+    type: preset.isStar ? 'Custom Emissive Star' : 'Custom Gravitational Body',
+    radius,
+    simMass: mass,
+    isStar: preset.isStar,
+    isCustom: true,
+    hasDossier: false,
+    color,
+    pos,
+    vel,
+    summary: 'User-spawned body participating in live pairwise Velocity Verlet N-body gravity.'
+  });
+
+  computeAccelerations(bodies, gravityG, DEFAULT_SOFTENING);
+  spawnNameInput.value = `${preset.label}-${customCounter}`;
+  playUiClick(1550, 0.06);
+  return created;
+}
+
+btnSpawnNow.addEventListener('click', () => {
+  const b = spawnConfiguredBody();
+  select(b.id);
+});
+
+globalGSlider.addEventListener('input', () => {
+  gMultiplier = Number(globalGSlider.value);
+  gravityG = DEFAULT_G * gMultiplier;
+  const label = `${gMultiplier.toFixed(2)}×`;
+  globalGVal.textContent = label;
+  telG.textContent = label;
+  computeAccelerations(bodies, gravityG, DEFAULT_SOFTENING);
+  refreshSpawnAutoVelocity();
+});
+
+btnCollisions.addEventListener('click', () => {
+  collisionMode = collisionMode === 'merge' ? 'pass' : 'merge';
+  btnCollisions.textContent = collisionMode === 'merge' ? 'COLLISIONS: MERGE' : 'COLLISIONS: PASS-THROUGH';
+  btnCollisions.classList.toggle('active', collisionMode === 'merge');
+  playUiClick(1300);
+});
+
+btnClearTrails.addEventListener('click', () => {
+  clearAllTrails();
+  playUiClick(1100);
+});
+
+/* ------------------------------------------------------------------ *
+ * 13. BODY SELECTION, DOSSIER & LIVE MASS/VELOCITY TWEAKER
  * ------------------------------------------------------------------ */
 let selected = null;
 let fly = null;
@@ -1901,95 +2918,240 @@ let tourIndex = 0;
 const prevPos = new THREE.Vector3();
 const tmp = new THREE.Vector3();
 
-function populateDossier(b) {
-  document.getElementById('dossier-tag').textContent = b.designation;
-  document.getElementById('dossier-title').textContent = b.name;
-  document.getElementById('dossier-sub').textContent = b.type;
-  document.getElementById('dossier-summary').textContent = b.summary;
+const editMassSlider = document.getElementById('edit-mass-slider');
+const editMassInput = document.getElementById('edit-mass');
+const editMassRel = document.getElementById('edit-mass-rel');
+const btnMassHalf = document.getElementById('btn-mass-half');
+const btnMassDouble = document.getElementById('btn-mass-double');
+const btnMassReset = document.getElementById('btn-mass-reset');
+const editVx = document.getElementById('edit-vx');
+const editVy = document.getElementById('edit-vy');
+const editVz = document.getElementById('edit-vz');
+const editPin = document.getElementById('edit-pin');
+const btnDeleteBody = document.getElementById('btn-delete-body');
+const btnVelEscape = document.getElementById('btn-vel-escape');
+const btnVelCirc = document.getElementById('btn-vel-circ');
+const btnVelHalt = document.getElementById('btn-vel-halt');
+const dossierSpecGrid = document.getElementById('dossier-spec-grid');
 
-  // Dynamics tab
-  document.getElementById('dossier-distance').textContent = b.distanceText;
-  document.getElementById('dossier-period').textContent = b.periodText;
-  document.getElementById('dossier-perihelion').textContent = b.perihelion;
-  document.getElementById('dossier-aphelion').textContent = b.aphelion;
-  document.getElementById('dossier-inclination').textContent = b.inclination;
-  document.getElementById('dossier-eccentricity').textContent = b.eccentricity;
-
-  // Geology tab
-  document.getElementById('geo-core').textContent = b.coreGeo;
-  document.getElementById('geo-mantle').textContent = b.mantleGeo;
-  document.getElementById('geo-crust').textContent = b.crustGeo;
-  document.getElementById('geo-features').textContent = b.featuresGeo;
-
-  // Specs tab
-  document.getElementById('dossier-diameter').textContent = b.diameter;
-  document.getElementById('dossier-mass').textContent = b.mass;
-  document.getElementById('dossier-gravity').textContent = b.gravity;
-  document.getElementById('dossier-escape').textContent = b.escape;
-  document.getElementById('dossier-day').textContent = b.day;
-  document.getElementById('dossier-tilt').textContent = `${b.tilt}°`;
-  document.getElementById('dossier-temp').textContent = b.temp;
-  document.getElementById('dossier-moons').textContent = b.moonsText;
-
-  document.getElementById('scale-ratio-text').textContent = b.scaleRatio;
-  document.getElementById('scale-bar-fill').style.width = `${b.scalePct}%`;
-
-  // Atmosphere Bar & Breakdown
-  const atmoBar = document.getElementById('atmo-bar');
-  const atmoList = document.getElementById('atmo-list');
-  atmoBar.innerHTML = '';
-  atmoList.innerHTML = '';
-
-  b.atmoBreakdown.forEach((gas) => {
-    const seg = document.createElement('div');
-    seg.className = 'atmo-segment';
-    seg.style.width = `${gas.pct}%`;
-    seg.style.background = gas.color;
-    atmoBar.append(seg);
-
-    const row = document.createElement('div');
-    row.className = 'atmo-row';
-    row.innerHTML = `
-      <span><span class="dot-color" style="background:${gas.color}"></span>${gas.gas}</span>
-      <strong>${gas.pct}%</strong>
-    `;
-    atmoList.append(row);
-  });
-
-  // Missions Timeline
-  const missionsList = document.getElementById('missions-list');
-  missionsList.innerHTML = '';
-  b.missions.forEach((m) => {
-    const item = document.createElement('div');
-    item.className = 'mission-item';
-    item.innerHTML = `
-      <div class="m-header"><span>${m.name} [${m.agency}]</span><span>${m.year}</span></div>
-      <p>${m.desc}</p>
-    `;
-    missionsList.append(item);
-  });
-
-  document.documentElement.style.setProperty('--accent', b.color);
-  drawer.classList.add('open');
+function applySelectedMass(newMass) {
+  if (!selected) return;
+  const clamped = Math.max(0.0001, Math.min(5000, newMass));
+  selected.mass = clamped;
+  computeAccelerations(bodies, gravityG, DEFAULT_SOFTENING);
+  syncInspectorControls(selected, true);
 }
 
-function select(i) {
-  if (selected) {
-    selected.line.material.color.setHex(0x00f0ff);
-    selected.line.material.opacity = 0.12;
-  }
-  selected = bodies[i];
-  selected.line.material.color.set(selected.color);
-  selected.line.material.opacity = 0.55;
+function syncInspectorControls(b, forceInputs = false) {
+  if (!b) return;
+  const ratio = b.initialMass > 0 ? b.mass / b.initialMass : 1;
+  editMassRel.textContent = `${ratio >= 10 ? ratio.toFixed(0) : ratio.toFixed(2)}×`;
 
-  planetPills.forEach((p, idx) => p.classList.toggle('active', idx === i));
+  if (forceInputs || document.activeElement !== editMassInput) {
+    editMassInput.value = formatMass(b.mass);
+  }
+  if (forceInputs || document.activeElement !== editMassSlider) {
+    editMassSlider.value = String(Math.max(-4, Math.min(3.7, massToSlider(b.mass))));
+  }
+  if (forceInputs || document.activeElement !== editVx) editVx.value = b.vel.x.toFixed(2);
+  if (forceInputs || document.activeElement !== editVy) editVy.value = b.vel.y.toFixed(2);
+  if (forceInputs || document.activeElement !== editVz) editVz.value = b.vel.z.toFixed(2);
+
+  editPin.checked = b.pinned;
+  btnDeleteBody.disabled = bodies.length <= 1;
+}
+
+editMassSlider.addEventListener('input', () => {
+  applySelectedMass(Math.pow(10, Number(editMassSlider.value)));
+});
+editMassInput.addEventListener('input', () => {
+  const v = Number(editMassInput.value);
+  if (Number.isFinite(v) && v > 0) applySelectedMass(v);
+});
+btnMassHalf.addEventListener('click', () => { if (selected) { applySelectedMass(selected.mass * 0.5); playUiClick(1050); } });
+btnMassDouble.addEventListener('click', () => { if (selected) { applySelectedMass(selected.mass * 2); playUiClick(1450); } });
+btnMassReset.addEventListener('click', () => { if (selected) { applySelectedMass(selected.initialMass); playUiClick(1250); } });
+
+document.querySelectorAll('[data-vscale]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    if (!selected) return;
+    const s = Number(btn.dataset.vscale);
+    selected.pinned = false;
+    selected.vel.x *= s;
+    selected.vel.y *= s;
+    selected.vel.z *= s;
+    syncInspectorControls(selected, true);
+    playUiClick(s > 1 ? 1500 : 1000);
+  });
+});
+
+btnVelEscape.addEventListener('click', () => {
+  if (!selected) return;
+  const primary = getPrimaryStar();
+  if (!primary || primary === selected) return;
+  const m = computeOrbitalMetrics(selected, primary, gravityG);
+  const vRel = subVec(selected.vel, primary.vel);
+  let dir = normVec(vRel);
+  if (lenVec(dir) < 0.5) {
+    dir = normVec(computeCircularVelocity(selected.pos, primary.pos, primary.mass, gravityG));
+  }
+  const target = scaleVec(dir, m.escapeSpeed * 1.03);
+  selected.pinned = false;
+  selected.vel = vec3(target.x + primary.vel.x, target.y + primary.vel.y, target.z + primary.vel.z);
+  syncInspectorControls(selected, true);
+  playUiClick(1750);
+});
+
+btnVelCirc.addEventListener('click', () => {
+  if (!selected) return;
+  const primary = getPrimaryStar();
+  if (!primary || primary === selected) return;
+  const vCirc = computeCircularVelocity(selected.pos, primary.pos, primary.mass, gravityG);
+  selected.pinned = false;
+  selected.vel = vec3(vCirc.x + primary.vel.x, vCirc.y + primary.vel.y, vCirc.z + primary.vel.z);
+  syncInspectorControls(selected, true);
+  playUiClick(1400);
+});
+
+btnVelHalt.addEventListener('click', () => {
+  if (!selected) return;
+  selected.vel = vec3(0, 0, 0);
+  syncInspectorControls(selected, true);
+  playUiClick(850);
+});
+
+[
+  [editVx, 'x'],
+  [editVy, 'y'],
+  [editVz, 'z']
+].forEach(([el, axis]) => {
+  el.addEventListener('input', () => {
+    if (!selected) return;
+    const v = Number(el.value);
+    if (Number.isFinite(v)) {
+      selected.vel[axis] = v;
+      if (v !== 0) selected.pinned = false;
+    }
+  });
+});
+
+editPin.addEventListener('change', () => {
+  if (!selected) return;
+  selected.pinned = editPin.checked;
+  if (selected.pinned) {
+    selected.vel = vec3(0, 0, 0);
+    selected.acc = vec3(0, 0, 0);
+  }
+  computeAccelerations(bodies, gravityG, DEFAULT_SOFTENING);
+  syncInspectorControls(selected, true);
+  playUiClick(1200);
+});
+
+btnDeleteBody.addEventListener('click', () => {
+  if (!selected || bodies.length <= 1) return;
+  const id = selected.id;
+  removeBody(id);
+  computeAccelerations(bodies, gravityG, DEFAULT_SOFTENING);
+  playUiClick(700);
+});
+
+function populateDossier(b) {
+  document.getElementById('dossier-tag').textContent = b.designation || 'SANDBOX BODY';
+  document.getElementById('dossier-title').textContent = b.name;
+  document.getElementById('dossier-sub').textContent = b.type || 'Gravitational Body';
+  document.getElementById('dossier-summary').textContent = b.summary || '';
+
+  // Show science tabs only for planets with full NASA dossier
+  drawerTabs.forEach((t) => {
+    const isScienceTab = t.dataset.tab !== 'telemetry';
+    t.classList.toggle('hidden', isScienceTab && !b.hasDossier);
+  });
+  if (!b.hasDossier) activateTab('telemetry');
+  dossierSpecGrid.style.display = b.hasDossier ? 'grid' : 'none';
+
+  if (b.hasDossier) {
+    document.getElementById('dossier-distance').textContent = b.distanceText;
+    document.getElementById('dossier-period').textContent = b.periodText;
+    document.getElementById('dossier-perihelion').textContent = b.perihelion;
+    document.getElementById('dossier-aphelion').textContent = b.aphelion;
+    document.getElementById('dossier-inclination').textContent = b.inclination;
+    document.getElementById('dossier-eccentricity').textContent = b.eccentricity;
+
+    document.getElementById('geo-core').textContent = b.coreGeo;
+    document.getElementById('geo-mantle').textContent = b.mantleGeo;
+    document.getElementById('geo-crust').textContent = b.crustGeo;
+    document.getElementById('geo-features').textContent = b.featuresGeo;
+
+    document.getElementById('dossier-diameter').textContent = b.diameter;
+    document.getElementById('dossier-mass').textContent = b.massText;
+    document.getElementById('dossier-gravity').textContent = b.gravity;
+    document.getElementById('dossier-escape').textContent = b.escape;
+    document.getElementById('dossier-day').textContent = b.day;
+    document.getElementById('dossier-tilt').textContent = `${b.tilt}°`;
+    document.getElementById('dossier-temp').textContent = b.temp;
+    document.getElementById('dossier-moons').textContent = b.moonsText;
+
+    document.getElementById('scale-ratio-text').textContent = b.scaleRatio;
+    document.getElementById('scale-bar-fill').style.width = `${b.scalePct}%`;
+
+    const atmoBar = document.getElementById('atmo-bar');
+    const atmoList = document.getElementById('atmo-list');
+    atmoBar.innerHTML = '';
+    atmoList.innerHTML = '';
+    b.atmoBreakdown.forEach((gas) => {
+      const seg = document.createElement('div');
+      seg.className = 'atmo-segment';
+      seg.style.width = `${gas.pct}%`;
+      seg.style.background = gas.color;
+      atmoBar.append(seg);
+
+      const row = document.createElement('div');
+      row.className = 'atmo-row';
+      row.innerHTML = `
+        <span><span class="dot-color" style="background:${gas.color}"></span>${gas.gas}</span>
+        <strong>${gas.pct}%</strong>
+      `;
+      atmoList.append(row);
+    });
+
+    const missionsList = document.getElementById('missions-list');
+    missionsList.innerHTML = '';
+    b.missions.forEach((m) => {
+      const item = document.createElement('div');
+      item.className = 'mission-item';
+      item.innerHTML = `
+        <div class="m-header"><span>${m.name} [${m.agency}]</span><span>${m.year}</span></div>
+        <p>${m.desc}</p>
+      `;
+      missionsList.append(item);
+    });
+  }
+
+  syncInspectorControls(b, true);
+  document.documentElement.style.setProperty('--accent', b.color || 'var(--cyan)');
+  drawer.classList.add('open');
+  if (window.innerWidth <= 768) setSandboxOpen(false);
+}
+
+function select(bodyId) {
+  const target = bodies.find((b) => b.id === bodyId);
+  if (!target) return;
+
+  if (selected) {
+    selected.trail.material.opacity = 0.34;
+    selected.pillEl.classList.remove('active');
+  }
+  selected = target;
+  selected.trail.material.opacity = 0.88;
+  selected.pillEl.classList.add('active');
 
   const dir = tmp.copy(camera.position).sub(controls.target).normalize();
+  if (dir.lengthSq() < 1e-6) dir.set(0, 0.5, 1).normalize();
   fly = {
     t: reduceMotion ? 1 : 0,
     fromCam: camera.position.clone(),
     fromTarget: controls.target.clone(),
-    offset: dir.multiplyScalar(selected.radius * 6.5 + 4.2)
+    offset: dir.multiplyScalar(selected.radius * 6.5 + 4.5)
   };
   prevPos.copy(selected.group.position);
   setDrawerExpanded(false);
@@ -1999,14 +3161,13 @@ function select(i) {
 
 function deselect() {
   if (selected) {
-    selected.line.material.color.setHex(0x00f0ff);
-    selected.line.material.opacity = 0.12;
+    selected.trail.material.opacity = 0.34;
+    selected.pillEl.classList.remove('active');
   }
   selected = null;
   drawer.classList.remove('open');
   drawer.classList.remove('expanded');
   applyCameraOffsetForMobile();
-  planetPills.forEach((p) => p.classList.remove('active'));
   document.documentElement.style.setProperty('--accent', 'var(--cyan)');
   fly = null;
 }
@@ -2016,7 +3177,7 @@ btnCloseDrawer.addEventListener('click', () => {
   deselect();
 });
 
-btnReset.addEventListener('click', () => {
+function resetCamera() {
   cinematicTour = false;
   btnTour.classList.remove('active');
   deselect();
@@ -2028,19 +3189,286 @@ btnReset.addEventListener('click', () => {
     toCam: defaultCamPos.clone(),
     toTarget: new THREE.Vector3(0, 0, 0)
   };
+}
+btnReset.addEventListener('click', resetCamera);
+
+function resetSimulation() {
+  cinematicTour = false;
+  btnTour.classList.remove('active');
+  setPlaceMode(false);
+  deselect();
+
+  while (bodies.length > 0) removeBody(bodies[bodies.length - 1].id);
+  customCounter = 1;
+
+  gMultiplier = 1;
+  gravityG = DEFAULT_G;
+  globalGSlider.value = '1';
+  globalGVal.textContent = '1.00×';
+  telG.textContent = '1.00×';
+
+  // Primary Sun at origin
+  const sun = createBody({
+    ...SUN_SPEC,
+    hotkeyLabel: '0',
+    pos: vec3(0, 0, 0),
+    vel: vec3(0, 0, 0)
+  });
+
+  // 8 planets with exact inclined 3D circular orbital velocities under Newtonian gravity
+  PLANETS.forEach((p, idx) => {
+    const angle = idx * 0.85 + 0.4;
+    const pos = vec3(Math.cos(angle) * p.distance, 0, -Math.sin(angle) * p.distance);
+    const vFlat = computeCircularVelocity(pos, sun.pos, sun.mass, gravityG);
+    const vMag = lenVec(vFlat);
+    const inc = THREE.MathUtils.degToRad(p.inclinationDeg || 0);
+    // Tilt velocity out of XZ plane while keeping v perpendicular to r and |v| unchanged
+    const vel = vec3(vFlat.x * Math.cos(inc), vMag * Math.sin(inc), vFlat.z * Math.cos(inc));
+
+    createBody({
+      ...p,
+      hotkeyLabel: String(idx + 1),
+      pos,
+      vel
+    });
+  });
+
+  balanceBarycenterMomentum(bodies, 'sun');
+  computeAccelerations(bodies, gravityG, DEFAULT_SOFTENING);
+  resetAsteroidBelt();
+  refreshSpawnAutoVelocity();
+}
+
+btnResetSim.addEventListener('click', () => {
+  resetSimulation();
+  playUiClick(1600);
+});
+btnPanelReset.addEventListener('click', () => {
+  resetSimulation();
+  playUiClick(1600);
 });
 
+// Initialize default Solar System N-body simulation
+resetSimulation();
+
 /* ------------------------------------------------------------------ *
- * 13. CINEMATIC TOUR MODE
+ * 13B. STUDENT STUDY GUIDE, SOLAR ATLAS, LIVE LABS & QUICK QUIZ
+ * ------------------------------------------------------------------ */
+const studyPanel = document.getElementById('study-panel');
+const btnStudy = document.getElementById('btn-study');
+const btnCloseStudy = document.getElementById('btn-close-study');
+const studyTabs = document.querySelectorAll('.study-tab');
+const studyPanes = document.querySelectorAll('.study-pane');
+const studyAtlasBody = document.getElementById('study-atlas-body');
+const quizContainer = document.getElementById('quiz-container');
+const quizScoreEl = document.getElementById('quiz-score');
+const btnResetQuiz = document.getElementById('btn-reset-quiz');
+
+function setStudyOpen(open) {
+  studyPanel.classList.toggle('open', open);
+  btnStudy.classList.toggle('active', open);
+  if (open) {
+    setPlaceMode(false);
+    if (window.innerWidth <= 768) {
+      setSandboxOpen(false);
+      deselect();
+    }
+  }
+}
+
+btnStudy.addEventListener('click', () => {
+  setStudyOpen(!studyPanel.classList.contains('open'));
+  playUiClick(1450);
+});
+btnCloseStudy.addEventListener('click', () => {
+  setStudyOpen(false);
+  playUiClick(1000);
+});
+
+studyTabs.forEach((tab) => {
+  tab.addEventListener('click', () => {
+    studyTabs.forEach((t) => t.classList.toggle('active', t === tab));
+    studyPanes.forEach((p) => p.classList.toggle('active', p.id === `study-pane-${tab.dataset.studyTab}`));
+    playUiClick(1150);
+  });
+});
+
+// Populate clickable Solar System Reference Atlas
+const ATLAS_ENTRIES = [
+  { id: 'sun', name: 'Sun', cls: 'G2V Star', dist: '0 AU', period: '230M yr (Gal)', grav: '274.0 m/s²', fact: 'Holds 99.86% of system mass; fuses 600M t/s H → He.' },
+  { id: 'mercury', name: 'Mercury', cls: 'Terrestrial', dist: '0.39 AU', period: '88 days', grav: '3.70 m/s²', fact: 'Fastest planet (~47 km/s); iron core is ~85% of radius.' },
+  { id: 'venus', name: 'Venus', cls: 'Terrestrial', dist: '0.72 AU', period: '225 days', grav: '8.87 m/s²', fact: 'Hottest world (465 °C) due to runaway CO₂ greenhouse; retrograde spin.' },
+  { id: 'earth', name: 'Earth', cls: 'Terrestrial', dist: '1.00 AU', period: '365.25 d', grav: '9.81 m/s²', fact: 'Only known biosphere; molten iron dynamo shields liquid oceans.' },
+  { id: 'mars', name: 'Mars', cls: 'Terrestrial', dist: '1.52 AU', period: '687 days', grav: '3.72 m/s²', fact: 'Home to Olympus Mons (21.9 km) and Valles Marineris canyon.' },
+  { id: 'jupiter', name: 'Jupiter', cls: 'Gas Giant', dist: '5.20 AU', period: '11.86 yr', grav: '24.79 m/s²', fact: '2.5× mass of all other planets combined; metallic hydrogen dynamo.' },
+  { id: 'saturn', name: 'Saturn', cls: 'Gas Giant', dist: '9.58 AU', period: '29.46 yr', grav: '10.44 m/s²', fact: 'Mean density lower than water; 282,000 km icy ring system.' },
+  { id: 'uranus', name: 'Uranus', cls: 'Ice Giant', dist: '19.2 AU', period: '84.0 yr', grav: '8.69 m/s²', fact: 'Extreme 98° axial tilt causes sideways rotation; coldest atmosphere (-224 °C).' },
+  { id: 'neptune', name: 'Neptune', cls: 'Ice Giant', dist: '30.1 AU', period: '164.8 yr', grav: '11.15 m/s²', fact: 'Discovered by gravitational math first; 2,100 km/h supersonic winds.' }
+];
+
+ATLAS_ENTRIES.forEach((row) => {
+  const tr = document.createElement('tr');
+  tr.className = 'atlas-row';
+  tr.innerHTML = `
+    <td><strong>${row.name}</strong></td>
+    <td>${row.cls}</td>
+    <td>${row.dist}</td>
+    <td>${row.period}</td>
+    <td>${row.grav}</td>
+    <td>${row.fact}</td>
+  `;
+  tr.addEventListener('click', () => {
+    setStudyOpen(false);
+    if (!bodies.some((b) => b.id === row.id)) resetSimulation();
+    select(row.id);
+    playUiClick(1350);
+  });
+  studyAtlasBody.append(tr);
+});
+
+// Interactive Live Lab Buttons
+function ensurePlayingForLab() {
+  if (timeScale === 0) {
+    timeScale = 1;
+    speedPills.forEach((p) => p.classList.toggle('active', Number(p.dataset.speed) === 1));
+    updatePlayPauseState();
+  }
+}
+
+document.getElementById('lab-zero-g').addEventListener('click', () => {
+  resetSimulation();
+  gMultiplier = 0;
+  gravityG = 0;
+  globalGSlider.value = '0';
+  globalGVal.textContent = '0.00×';
+  telG.textContent = '0.00×';
+  computeAccelerations(bodies, gravityG, DEFAULT_SOFTENING);
+  ensurePlayingForLab();
+  setStudyOpen(false);
+  select('earth');
+  playUiClick(1600);
+});
+
+document.getElementById('lab-double-sun').addEventListener('click', () => {
+  resetSimulation();
+  const sun = bodies.find((b) => b.id === 'sun');
+  if (sun) sun.mass = SUN_DEFAULT_MASS * 1.4;
+  computeAccelerations(bodies, gravityG, DEFAULT_SOFTENING);
+  ensurePlayingForLab();
+  setStudyOpen(false);
+  select('earth');
+  playUiClick(1600);
+});
+
+document.getElementById('lab-earth-escape').addEventListener('click', () => {
+  resetSimulation();
+  ensurePlayingForLab();
+  setStudyOpen(false);
+  select('earth');
+  btnVelEscape.click();
+});
+
+// 5-Question Interactive Self-Check Quiz
+const QUIZ_QUESTIONS = [
+  {
+    q: '1. According to Newton\'s Law of Universal Gravitation, if the distance between two planets doubles (2r), gravitational force becomes:',
+    options: ['Half as strong (1/2)', 'One-fourth as strong (1/4)', 'Twice as strong (2×)', 'Unchanged'],
+    answer: 1,
+    explain: 'Gravity follows an inverse-square law (F ∝ 1/r²). Doubling r divides the force by 2² = 4.'
+  },
+  {
+    q: '2. How much faster than circular orbital speed (v_c) must a spacecraft travel to reach escape velocity (v_esc)?',
+    options: ['√2 ≈ 1.414× faster', '2× faster', '3× faster', 'Same speed as circular orbit'],
+    answer: 0,
+    explain: 'Because v_c = √(GM/r) and v_esc = √(2GM/r), escape speed is always √2 (≈1.414×) times circular speed.'
+  },
+  {
+    q: '3. By Kepler\'s 2nd Law (Law of Equal Areas), where does a planet in an elliptical orbit move the fastest?',
+    options: ['At aphelion (farthest point)', 'At perihelion (closest point)', 'Speed stays constant everywhere', 'Halfway between focus points'],
+    answer: 1,
+    explain: 'Conservation of angular momentum speeds up a planet as it falls closer to the Sun (perihelion) and slows it at aphelion.'
+  },
+  {
+    q: '4. Why is Venus hotter on average (~465 °C) than Mercury even though Mercury is closer to the Sun?',
+    options: ['Venus has a much larger iron core', 'Venus spins much faster than Mercury', 'Dense CO₂ runaway greenhouse atmosphere', 'Tidal heating from multiple moons'],
+    answer: 2,
+    explain: 'Venus\'s 96.5% CO₂ atmosphere creates ~90 atm pressure and traps outgoing infrared heat in a super-critical greenhouse effect.'
+  },
+  {
+    q: '5. When a body\'s specific orbital energy ε = ½v² − GM/r becomes zero or positive (ε ≥ 0), its trajectory is:',
+    options: ['A perfect circle', 'A bound ellipse', 'An unbound escape trajectory', 'Stationary at the barycenter'],
+    answer: 2,
+    explain: 'Negative total specific energy (ε < 0) traps a body in a closed orbit; ε ≥ 0 means kinetic energy overcomes the gravitational well.'
+  }
+];
+
+let quizAnswers = new Array(QUIZ_QUESTIONS.length).fill(null);
+
+function renderQuiz() {
+  quizContainer.innerHTML = '';
+  let correctCount = 0;
+  let answeredCount = 0;
+
+  QUIZ_QUESTIONS.forEach((item, qi) => {
+    const chosen = quizAnswers[qi];
+    if (chosen !== null) {
+      answeredCount++;
+      if (chosen === item.answer) correctCount++;
+    }
+
+    const card = document.createElement('div');
+    card.className = 'quiz-card';
+    card.innerHTML = `<div class="quiz-q">${item.q}</div>`;
+
+    const optsWrap = document.createElement('div');
+    optsWrap.className = 'quiz-opts';
+    item.options.forEach((optText, oi) => {
+      const btn = document.createElement('button');
+      btn.className = 'quiz-opt';
+      btn.textContent = optText;
+      if (chosen !== null) {
+        btn.disabled = true;
+        if (oi === item.answer) btn.classList.add('correct');
+        else if (oi === chosen) btn.classList.add('wrong');
+      }
+      btn.addEventListener('click', () => {
+        quizAnswers[qi] = oi;
+        playUiClick(oi === item.answer ? 1700 : 650);
+        renderQuiz();
+      });
+      optsWrap.append(btn);
+    });
+    card.append(optsWrap);
+
+    const exp = document.createElement('div');
+    exp.className = `quiz-explain ${chosen !== null ? 'show' : ''}`;
+    exp.textContent = chosen === item.answer ? `✓ Correct — ${item.explain}` : `✗ ${item.explain}`;
+    card.append(exp);
+
+    quizContainer.append(card);
+  });
+
+  quizScoreEl.textContent = `SCORE: ${correctCount} / ${QUIZ_QUESTIONS.length} (${answeredCount} ANSWERED)`;
+}
+
+btnResetQuiz.addEventListener('click', () => {
+  quizAnswers = new Array(QUIZ_QUESTIONS.length).fill(null);
+  playUiClick(1100);
+  renderQuiz();
+});
+renderQuiz();
+
+/* ------------------------------------------------------------------ *
+ * 14. CINEMATIC TOUR & GLOBAL KEYBOARD SHORTCUTS
  * ------------------------------------------------------------------ */
 btnTour.addEventListener('click', () => {
   cinematicTour = !cinematicTour;
   btnTour.classList.toggle('active', cinematicTour);
   playUiClick(cinematicTour ? 1800 : 900);
-  if (cinematicTour) {
-    tourIndex = 0;
+  if (cinematicTour && bodies.length > 0) {
+    tourIndex = Math.min(1, bodies.length - 1);
     tourTimer = 0;
-    select(tourIndex);
+    select(bodies[tourIndex].id);
   } else {
     deselect();
   }
@@ -2054,31 +3482,47 @@ controls.addEventListener('start', () => {
   }
 });
 
-/* ------------------------------------------------------------------ *
- * 14. GLOBAL KEYBOARD SHORTCUTS
- * ------------------------------------------------------------------ */
+const HOTKEY_IDS = ['sun', 'mercury', 'venus', 'earth', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune'];
+
 addEventListener('keydown', (e) => {
-  if (e.target.tagName === 'INPUT') return;
+  if (['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
+  const key = e.key.toLowerCase();
   const num = parseInt(e.key, 10);
-  if (num >= 1 && num <= 8) {
-    playUiClick(1200);
-    select(num - 1);
+  if (num >= 0 && num <= 8) {
+    const targetId = HOTKEY_IDS[num];
+    if (bodies.some((b) => b.id === targetId)) {
+      playUiClick(1200);
+      select(targetId);
+    }
   } else if (e.code === 'Space') {
     e.preventDefault();
     btnPlayPause.click();
-  } else if (e.key.toLowerCase() === 'c') {
+  } else if (key === 'g') {
+    btnStudy.click();
+  } else if (key === 'm') {
+    btnAudio.click();
+  } else if (key === 'a') {
+    btnSandbox.click();
+  } else if (key === 'v') {
+    btnToggleVectors.click();
+  } else if (key === 'r') {
+    btnResetSim.click();
+  } else if (key === 'c') {
     btnTour.click();
-  } else if (e.key.toLowerCase() === 'l') {
+  } else if (key === 'l') {
     btnLightMode.click();
-  } else if (e.key.toLowerCase() === 'o') {
-    btnReset.click();
+  } else if (key === 'o') {
+    resetCamera();
   } else if (e.key === 'Escape') {
-    deselect();
+    if (studyPanel.classList.contains('open')) setStudyOpen(false);
+    else if (placeMode) setPlaceMode(false);
+    else if (sandboxPanel.classList.contains('open')) setSandboxOpen(false);
+    else deselect();
   }
 });
 
 /* ------------------------------------------------------------------ *
- * 15. RAYCASTING INTERACTIVITY
+ * 15. RAYCASTING: BODY PICKING & CLICK-AND-DRAG SLINGSHOT PLACEMENT
  * ------------------------------------------------------------------ */
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
@@ -2088,39 +3532,130 @@ let downAt = null;
 function setPointer(e) {
   pointer.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
 }
-function pickPlanet() {
+
+function raycastEcliptic(e, target) {
+  setPointer(e);
   raycaster.setFromCamera(pointer, camera);
-  const hit = raycaster.intersectObjects(pickables, false)[0];
-  return hit ? hit.object.userData.index : -1;
+  return raycaster.ray.intersectPlane(eclipticPlane, target);
 }
 
-canvas.addEventListener('pointermove', (e) => { setPointer(e); pointerInside = e.pointerType === 'mouse'; });
-canvas.addEventListener('pointerleave', () => { pointerInside = false; });
-canvas.addEventListener('pointerdown', (e) => { downAt = { x: e.clientX, y: e.clientY }; });
+function pickBodyId() {
+  raycaster.setFromCamera(pointer, camera);
+  const hit = raycaster.intersectObjects(bodies.map((b) => b.mesh), false)[0];
+  return hit ? hit.object.userData.bodyId : null;
+}
+
+function updatePlacePreview(posVec, velVec) {
+  const rad = Math.max(0.25, Number(spawnRadiusSlider.value) || 1.1);
+  placeGhostMesh.scale.setScalar(rad);
+  placeGhostMesh.position.copy(posVec);
+  placeArrow.position.copy(posVec);
+
+  const speed = lenVec(velVec);
+  if (speed > 0.1) {
+    placeArrow.visible = true;
+    placeArrow.setDirection(new THREE.Vector3(velVec.x / speed, velVec.y / speed, velVec.z / speed));
+    placeArrow.setLength(Math.min(28, Math.max(rad + 2, speed * 1.1)), 1.2, 0.7);
+  } else {
+    placeArrow.visible = false;
+  }
+  placePreviewGroup.visible = true;
+}
+
+function computePreviewVelocityAt(pos3) {
+  if (spawnAutoOrbit.checked) {
+    const primary = getPrimaryStar();
+    if (primary) {
+      const vCirc = computeCircularVelocity(pos3, primary.pos, primary.mass, gravityG);
+      return vec3(vCirc.x + primary.vel.x, vCirc.y + primary.vel.y, vCirc.z + primary.vel.z);
+    }
+  }
+  return vec3(Number(spawnVxInput.value) || 0, Number(spawnVyInput.value) || 0, Number(spawnVzInput.value) || 0);
+}
+
+canvas.addEventListener('pointermove', (e) => {
+  setPointer(e);
+  pointerInside = e.pointerType === 'mouse';
+
+  if (placeMode) {
+    if (raycastEcliptic(e, planeHit)) {
+      if (isDraggingSpawn) {
+        const drag = planeHit.clone().sub(placeStart);
+        const vel = drag.length() > 1.2
+          ? vec3(drag.x * 0.55, 0, drag.z * 0.55)
+          : computePreviewVelocityAt(placeStart);
+        updatePlacePreview(placeStart, vel);
+      } else {
+        updatePlacePreview(planeHit, computePreviewVelocityAt(planeHit));
+      }
+    }
+  }
+});
+
+canvas.addEventListener('pointerleave', () => {
+  pointerInside = false;
+  if (placeMode && !isDraggingSpawn) placePreviewGroup.visible = false;
+});
+
+canvas.addEventListener('pointerdown', (e) => {
+  if (placeMode && e.button === 0) {
+    if (raycastEcliptic(e, planeHit)) {
+      placeStart.copy(planeHit);
+      isDraggingSpawn = true;
+      updatePlacePreview(placeStart, computePreviewVelocityAt(placeStart));
+    }
+    return;
+  }
+  downAt = { x: e.clientX, y: e.clientY };
+});
+
 canvas.addEventListener('pointerup', (e) => {
+  if (placeMode && isDraggingSpawn) {
+    isDraggingSpawn = false;
+    let velOverride = null;
+    if (raycastEcliptic(e, planeHit)) {
+      const drag = planeHit.clone().sub(placeStart);
+      if (drag.length() > 1.2) {
+        velOverride = vec3(drag.x * 0.55, 0, drag.z * 0.55);
+      }
+    }
+    spawnConfiguredBody(placeStart, velOverride);
+    return;
+  }
+
   if (!downAt || Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > 6) return;
   setPointer(e);
-  const i = pickPlanet();
-  if (i >= 0) {
+  const hitId = pickBodyId();
+  if (hitId) {
     playUiClick(1200);
-    select(i);
+    select(hitId);
   } else if (drawer.classList.contains('expanded')) {
     setDrawerExpanded(false);
   }
 });
 
+canvas.addEventListener('pointercancel', () => {
+  isDraggingSpawn = false;
+  placePreviewGroup.visible = false;
+});
+
 /* ------------------------------------------------------------------ *
- * 16. MAIN SIMULATION & ANIMATION LOOP
+ * 16. MAIN SIMULATION & ANIMATION LOOP (VELOCITY VERLET + VECTORS)
  * ------------------------------------------------------------------ */
 const clock = new THREE.Clock();
 const clockUtc = document.getElementById('clock-utc');
-const telDist = document.getElementById('telemetry-dist');
-const telCoords = document.getElementById('telemetry-coords');
+const orbitStateBadge = document.getElementById('orbit-state-badge');
 const liveSpeed = document.getElementById('live-speed');
+const liveDist = document.getElementById('live-dist');
+const liveAccel = document.getElementById('live-accel');
+const liveEcc = document.getElementById('live-ecc');
 const liveLight = document.getElementById('live-light');
 const liveFlux = document.getElementById('live-flux');
-const liveAngle = document.getElementById('live-angle');
+const liveConceptNote = document.getElementById('live-concept-note');
 const tempV = new THREE.Vector3();
+const arrowDir = new THREE.Vector3();
+let frameCount = 0;
+let lastConceptNote = '';
 
 function updateCamera(dt) {
   if (fly && fly.toCam) {
@@ -2147,10 +3682,11 @@ function updateCamera(dt) {
   prevPos.copy(p);
 }
 
-function updateInSceneMarkers() {
+function updateInSceneMarkers(primary) {
   if (!markersVisible) return;
   const halfW = innerWidth * 0.5;
   const halfH = innerHeight * 0.5;
+  const updateText = frameCount % 10 === 0;
 
   for (let i = 0; i < bodies.length; i++) {
     const b = bodies[i];
@@ -2172,101 +3708,161 @@ function updateInSceneMarkers() {
       m.style.opacity = '1';
       m.style.pointerEvents = 'auto';
       m.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+      if (updateText) {
+        if (b === primary) {
+          b.markerDistEl.textContent = `${formatMass(b.mass)} M`;
+        } else if (primary) {
+          const dAU = lenVec(subVec(b.pos, primary.pos)) / EARTH_ORBIT_RADIUS;
+          b.markerDistEl.textContent = `${dAU.toFixed(2)} AU`;
+        }
+      }
+    }
+  }
+}
+
+function updateVectorArrows() {
+  if (!vectorsGroup.visible) return;
+  for (let i = 0; i < bodies.length; i++) {
+    const b = bodies[i];
+    const vLen = lenVec(b.vel);
+    if (vLen > 0.05) {
+      b.velArrow.visible = true;
+      b.velArrow.position.set(b.pos.x, b.pos.y, b.pos.z);
+      arrowDir.set(b.vel.x / vLen, b.vel.y / vLen, b.vel.z / vLen);
+      b.velArrow.setDirection(arrowDir);
+      b.velArrow.setLength(Math.min(18, Math.max(b.radius + 1.2, vLen * 0.65)), 0.85, 0.45);
+    } else {
+      b.velArrow.visible = false;
+    }
+
+    const aLen = lenVec(b.acc);
+    if (aLen > 0.01) {
+      b.accArrow.visible = true;
+      b.accArrow.position.set(b.pos.x, b.pos.y, b.pos.z);
+      arrowDir.set(b.acc.x / aLen, b.acc.y / aLen, b.acc.z / aLen);
+      b.accArrow.setDirection(arrowDir);
+      b.accArrow.setLength(Math.min(14, Math.max(b.radius + 0.9, Math.sqrt(aLen) * 2.2)), 0.7, 0.38);
+    } else {
+      b.accArrow.visible = false;
     }
   }
 }
 
 function animate() {
   requestAnimationFrame(animate);
+  frameCount++;
   const dt = Math.min(clock.getDelta(), 0.05);
   const sim = dt * timeScale;
+  const elapsed = clock.getElapsedTime();
 
-  // Real-time Epoch Clock
-  const now = new Date();
-  clockUtc.textContent = now.toUTCString().slice(17, 25) + ' UTC';
-
-  // Camera Telemetry Readouts
-  const camDistAU = (camera.position.length() / 24).toFixed(1);
-  telDist.textContent = `${camDistAU} AU`;
-  telCoords.textContent = `${camera.position.x.toFixed(0)}, ${camera.position.y.toFixed(0)}, ${camera.position.z.toFixed(0)}`;
-
-  // Keep fill light pointed along camera direction
-  if (fillLightActive) {
-    fillLight.position.copy(camera.position);
+  // Real-time Epoch Clock (throttled to ~4 Hz to avoid string churn)
+  if (frameCount % 15 === 0) {
+    clockUtc.textContent = new Date().toUTCString().slice(17, 25) + ' UTC';
   }
 
-  // Sun Spin & Dynamic Corona Pulse
-  sun.rotation.y += sim * 0.04;
-  const pulse = 38 + Math.sin(clock.getElapsedTime() * 1.5) * 1.5;
-  glow.scale.setScalar(pulse);
+  if (fillLightActive) fillLight.position.copy(camera.position);
 
-  // Asteroid Belt Tumble & Drift
-  if (timeScale > 0 && asteroidBelt.visible) {
-    for (let i = 0; i < asteroidCount; i++) {
-      const ast = asteroidData[i];
-      ast.angle += sim * ast.speed;
-      dummy.position.set(Math.cos(ast.angle) * ast.dist, ast.y, -Math.sin(ast.angle) * ast.dist);
-      dummy.scale.setScalar(ast.scale);
-      dummy.rotation.x += ast.rotX * sim;
-      dummy.rotation.y += ast.rotY * sim;
-      dummy.updateMatrix();
-      asteroidBelt.setMatrixAt(i, dummy.matrix);
-    }
-    asteroidBelt.instanceMatrix.needsUpdate = true;
-  }
+  // Step N-body Velocity Verlet gravity physics & resolve any merges
+  const merges = stepVerlet(bodies, sim, {
+    G: gravityG,
+    softening: DEFAULT_SOFTENING,
+    collisions: collisionMode
+  });
+  if (merges.length > 0) handleMerges(merges);
 
-  // Planetary Orbit & Axial Spin
-  for (const b of bodies) {
-    b.angle += sim * ORBIT_BASE / Math.sqrt(b.period);
-    b.group.position.set(Math.cos(b.angle) * b.distance, 0, -Math.sin(b.angle) * b.distance);
+  // Step 1,800 asteroid belt test particles under massive-body gravity
+  stepAsteroids(sim);
+
+  // Sync Three.js transforms, axial spin, star corona glow, clouds, moons & dynamic trails
+  for (let i = 0; i < bodies.length; i++) {
+    const b = bodies[i];
+    b.group.position.set(b.pos.x, b.pos.y, b.pos.z);
     b.mesh.rotation.y += sim * b.spin;
 
+    if (b.glow) {
+      const pulse = b.radius * 5.6 + Math.sin(elapsed * 1.5 + i) * (b.radius * 0.22);
+      b.glow.scale.setScalar(pulse);
+    }
     if (b.clouds) b.clouds.rotation.y += sim * (b.spin * 1.15);
-
     if (b.moonsList) {
       for (const m of b.moonsList) {
         m.angle += sim * (1.2 / m.period);
         m.mesh.position.set(Math.cos(m.angle) * m.distance, 0, Math.sin(m.angle) * m.distance);
       }
     }
+    if (sim > 0) pushTrailPoint(b);
   }
 
-  // Live Physics Calculations on Selected Planet
+  updateVectorArrows();
+
+  // Live vector & orbital telemetry for selected body
+  const primary = getPrimaryStar();
   if (selected && drawer.classList.contains('open')) {
-    const currentSpeedKmS = (29.78 / Math.sqrt(selected.realAU)).toFixed(1);
-    liveSpeed.textContent = `${currentSpeedKmS} km/s`;
+    const m = computeOrbitalMetrics(selected, primary, gravityG);
+    const isPrimary = selected === primary;
 
-    const transitSec = Math.round(selected.realAU * 499);
-    const mins = Math.floor(transitSec / 60);
-    const secs = transitSec % 60;
-    liveLight.textContent = `${String(mins).padStart(2, '0')}m ${String(secs).padStart(2, '0')}s`;
+    liveSpeed.textContent = `${m.speedKmS.toFixed(1)} km/s (${m.speed.toFixed(2)} u/s)`;
+    liveDist.textContent = isPrimary ? '0.00 AU (Origin)' : `${m.distAU.toFixed(2)} AU`;
+    liveAccel.textContent = `${m.accelMag.toFixed(2)} u/s²`;
+    liveEcc.textContent = isPrimary ? '—' : (Number.isFinite(m.eccentricity) ? m.eccentricity.toFixed(3) : '∞');
 
-    const flux = Math.round(1361 / (selected.realAU * selected.realAU));
-    liveFlux.textContent = `${flux.toLocaleString()} W/m²`;
+    if (isPrimary) {
+      orbitStateBadge.textContent = selected.isStar ? 'PRIMARY STAR' : 'PRIMARY';
+      orbitStateBadge.className = 'orbit-badge star';
+      liveLight.textContent = '00m 00s';
+      liveFlux.textContent = 'SOURCE';
+    } else {
+      orbitStateBadge.textContent = m.isBound ? 'BOUND ORBIT' : 'ESCAPE TRAJ';
+      orbitStateBadge.className = `orbit-badge ${m.isBound ? 'bound' : 'escape'}`;
+      const transitSec = Math.round(m.distAU * 499);
+      const mins = Math.floor(transitSec / 60);
+      const secs = transitSec % 60;
+      liveLight.textContent = `${String(mins).padStart(2, '0')}m ${String(secs).padStart(2, '0')}s`;
+      const flux = m.distAU > 0.05 ? Math.round(1361 / (m.distAU * m.distAU)) : 0;
+      liveFlux.textContent = `${flux.toLocaleString()} W/m²`;
+    }
 
-    const deg = Math.round(((selected.angle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) * (180 / Math.PI));
-    liveAngle.textContent = `${deg}°`;
+    if (peekSpeed) peekSpeed.textContent = `${m.speedKmS.toFixed(1)} km/s`;
+    if (peekDist) peekDist.textContent = `${m.distAU.toFixed(2)} AU`;
+    if (peekFlux) peekFlux.textContent = liveFlux.textContent;
 
-    if (peekSpeed) peekSpeed.textContent = `${currentSpeedKmS} km/s`;
-    if (peekDist) peekDist.textContent = `${selected.realAU} AU`;
-    if (peekFlux) peekFlux.textContent = `${flux.toLocaleString()} W/m²`;
+    let conceptHtml;
+    if (gravityG === 0) {
+      conceptHtml = '<strong>NEWTON\'S 1ST LAW (G = 0):</strong> No gravitational pull — moving at constant velocity in a straight inertial line.';
+    } else if (isPrimary) {
+      conceptHtml = '<strong>PRIMARY GRAVITY WELL:</strong> Dominant mass M bends all surrounding orbits via F = GMm / r².';
+    } else if (!m.isBound) {
+      conceptHtml = '<strong>ESCAPE TRAJECTORY (ε ≥ 0):</strong> Speed exceeds v_esc = √(2GM/r) — kinetic energy escapes the gravity well.';
+    } else if (m.eccentricity < 0.05) {
+      conceptHtml = '<strong>NEAR-CIRCULAR ORBIT (e ≈ 0):</strong> Tangential speed v ≈ √(GM/r) balances gravity continuously (ε &lt; 0).';
+    } else {
+      conceptHtml = '<strong>ELLIPTICAL ORBIT (KEPLER\'S 1ST &amp; 2ND LAWS):</strong> Sweeps equal areas in equal times — accelerates at perihelion.';
+    }
+    if (conceptHtml !== lastConceptNote) {
+      liveConceptNote.innerHTML = conceptHtml;
+      lastConceptNote = conceptHtml;
+    }
+
+    syncInspectorControls(selected, false);
   }
 
   // Cinematic Tour Progression
-  if (cinematicTour) {
+  if (cinematicTour && bodies.length > 0) {
     tourTimer += dt;
     if (tourTimer > 8.0) {
       tourTimer = 0;
       tourIndex = (tourIndex + 1) % bodies.length;
-      select(tourIndex);
+      select(bodies[tourIndex].id);
     }
   }
 
   updateCamera(dt);
   controls.update();
-  updateInSceneMarkers();
+  updateInSceneMarkers(primary);
 
-  if (pointerInside) canvas.style.cursor = pickPlanet() >= 0 ? 'pointer' : '';
+  if (pointerInside && !placeMode) {
+    canvas.style.cursor = pickBodyId() ? 'pointer' : '';
+  }
 
   renderer.render(scene, camera);
 }
